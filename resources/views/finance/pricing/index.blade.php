@@ -84,9 +84,7 @@
                         <td class="py-4 px-6">
                             @if($prod->customer)
                                 <div class="flex items-center gap-2">
-                                    @if($prod->customer->logo)
-                                        <img src="{{ asset($prod->customer->logo) }}" class="w-6 h-6 rounded-full object-contain border border-slate-200 bg-white" alt="">
-                                    @endif
+                                    <img src="{{ $prod->customer->logo_url }}" class="w-6 h-6 rounded-full object-contain border border-slate-200 bg-white" alt="{{ $prod->customer->name }}">
                                     <span class="font-semibold text-slate-700 text-xs">{{ $prod->customer->name }}</span>
                                 </div>
                             @else

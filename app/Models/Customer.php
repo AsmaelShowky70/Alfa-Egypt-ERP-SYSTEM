@@ -67,13 +67,20 @@ class Customer extends Model
 
     public function getLogoUrlAttribute(): string
     {
-        if ($this->logo && (str_starts_with($this->logo, 'http://') || str_starts_with($this->logo, 'https://'))) {
-            return $this->logo;
-        }
         if ($this->logo && file_exists(public_path($this->logo))) {
             return asset($this->logo);
         }
+        if ($this->logo && (str_starts_with($this->logo, 'http://') || str_starts_with($this->logo, 'https://')) && ! str_contains($this->logo, 'alphaegypt1.com')) {
+            return $this->logo;
+        }
 
-        return 'https://ui-avatars.com/api/?name='.urlencode($this->name).'&background=dc2626&color=fff&size=128';
+        $initials = mb_substr(trim($this->name), 0, 2);
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">'
+            .'<rect width="128" height="128" rx="24" fill="#dc2626"/>'
+            .'<text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="Cairo, Arial, sans-serif" font-size="44" font-weight="bold">'
+            .htmlspecialchars($initials, ENT_XML1, 'UTF-8')
+            .'</text></svg>';
+
+        return 'data:image/svg+xml;base64,'.base64_encode($svg);
     }
 }
