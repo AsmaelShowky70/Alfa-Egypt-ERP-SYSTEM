@@ -334,6 +334,8 @@ class TaskAssignmentsAndSuppliersTest extends TestCase
         $product = Product::where('customer_id', $customer->id)->first() ?? Product::first();
         $product->update(['customer_id' => $customer->id]);
 
+        $this->actingAs($this->sales)->get(route('sales.customers.show', $customer->id))->assertStatus(200);
+
         $response = $this->actingAs($this->sales)->put(
             route('sales.customers.custom_product.update', [$customer->id, $product->id]),
             [

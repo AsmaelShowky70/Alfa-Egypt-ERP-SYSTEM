@@ -95,15 +95,19 @@
                                 <span class="font-black text-emerald-900">{{ number_format($prod->selling_price, 2) }} ج.م</span>
                             </div>
                         </div>
+                        @php
+                            $prodPayload = [
+                                'id' => $prod->id,
+                                'name' => $prod->name,
+                                'code' => $prod->code,
+                                'category' => $prod->category,
+                                'selling_price' => (float) $prod->selling_price,
+                                'boms' => $prod->boms->map(fn ($b) => ['raw_material_id' => $b->raw_material_id, 'qty' => (float) $b->quantity_per_unit])->values(),
+                            ];
+                        @endphp
                         <button type="button"
-                            onclick='openEditBomModal(@json([
-                                "id" => $prod->id,
-                                "name" => $prod->name,
-                                "code" => $prod->code,
-                                "category" => $prod->category,
-                                "selling_price" => (float) $prod->selling_price,
-                                "boms" => $prod->boms->map(fn ($b) => ["raw_material_id" => $b->raw_material_id, "qty" => (float) $b->quantity_per_unit])->values(),
-                            ]))'
+                            data-product="{{ json_encode($prodPayload, JSON_UNESCAPED_UNICODE) }}"
+                            onclick="openEditBomModal(this)"
                             class="w-full py-2 bg-slate-100 hover:bg-brand-50 text-slate-700 hover:text-brand-700 border border-slate-200 hover:border-brand-200 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1.5">
                             <i class="fa-solid fa-pen-to-square"></i>
                             <span>تعديل التركيبة والمكونات</span>
@@ -270,7 +274,8 @@
             document.getElementById('customProductModal').classList.remove('hidden');
         }
 
-        function openEditBomModal(prod) {
+        function openEditBomModal(btn) {
+            const prod = JSON.parse(btn.getAttribute('data-product') || '{}');
             resetBomCheckboxes();
             document.getElementById('bomBuilderForm').action = bomUpdateBaseUrl + '/' + prod.id;
             document.getElementById('bomFormMethod').value = 'PUT';
