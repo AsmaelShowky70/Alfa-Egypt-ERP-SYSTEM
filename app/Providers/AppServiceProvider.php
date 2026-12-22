@@ -32,12 +32,14 @@ class AppServiceProvider extends ServiceProvider
                     @mkdir($persistentDir, 0755, true);
                 }
                 if (is_dir($persistentDir) && is_writable($persistentDir)) {
-                    if (! file_exists($persistentDb)) {
-                        $source = file_exists(database_path('database.sqlite'))
-                            ? database_path('database.sqlite')
-                            : database_path('seed_template.sqlite');
+                    $resetMarker = $persistentDir.DIRECTORY_SEPARATOR.'.reset_2026_12_22_prelaunch_v1';
+                    if (! file_exists($persistentDb) || ! file_exists($resetMarker)) {
+                        $source = file_exists(database_path('seed_template.sqlite'))
+                            ? database_path('seed_template.sqlite')
+                            : database_path('database.sqlite');
                         if (file_exists($source)) {
                             @copy($source, $persistentDb);
+                            @file_put_contents($resetMarker, date('c'));
                         }
                     }
                     config(['database.connections.sqlite.database' => $persistentDb]);
