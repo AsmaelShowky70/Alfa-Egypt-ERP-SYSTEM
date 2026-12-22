@@ -27,6 +27,14 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        if (config('database.default') === 'sqlite') {
+            $dbPath = config('database.connections.sqlite.database');
+            $templatePath = database_path('seed_template.sqlite');
+            if ($dbPath && $dbPath !== ':memory:' && ! file_exists($dbPath) && file_exists($templatePath)) {
+                @copy($templatePath, $dbPath);
+            }
+        }
+
         View::composer(['layouts.app', 'dashboard.executive'], function ($view) {
             if (! Auth::check()) {
                 return;
