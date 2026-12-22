@@ -68,9 +68,11 @@
             .print-only {
                 display: block !important;
             }
-            body {
+            body, .app-shell, main {
                 background: #ffffff !important;
                 color: #000000 !important;
+                height: auto !important;
+                overflow: visible !important;
             }
         }
         .print-only {
@@ -182,10 +184,10 @@
         </div>
     </header>
 
-    <div class="flex-1 flex flex-row">
+    <div class="app-shell flex-1 flex flex-row lg:h-[calc(100vh-4rem)] lg:overflow-hidden">
         <!-- SIDEBAR -->
-        <aside id="sidebar" class="w-64 bg-white border-l border-slate-200 flex-shrink-0 flex flex-col justify-between hidden lg:flex no-print">
-            <div class="p-4 space-y-6 overflow-y-auto max-h-[calc(100vh-4rem)]">
+        <aside id="sidebar" class="w-64 bg-white border-l border-slate-200 flex-shrink-0 flex flex-col justify-between hidden lg:flex lg:h-full no-print">
+            <div class="p-4 space-y-6 overflow-y-auto flex-1">
 
                 <!-- Department Navigation Groups -->
                 <div class="space-y-1">
@@ -500,7 +502,7 @@
         </aside>
 
         <!-- MAIN CONTENT AREA -->
-        <main class="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
+        <main class="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto lg:h-full">
             <!-- Flash Notifications -->
             @if(session('success'))
                 <div class="mb-6 bg-emerald-50 border-r-4 border-brand-600 p-4 rounded-xl shadow-sm flex items-start gap-3 no-print">
