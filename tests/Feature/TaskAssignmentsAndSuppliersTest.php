@@ -6,6 +6,7 @@ use App\Models\Customer;
 use App\Models\DepartmentDailyReport;
 use App\Models\Machine;
 use App\Models\Product;
+use App\Models\ProductionOrder;
 use App\Models\RawMaterial;
 use App\Models\Supplier;
 use App\Models\TaskAssignment;
@@ -356,5 +357,74 @@ class TaskAssignmentsAndSuppliersTest extends TestCase
         $this->assertEqualsWithDelta($expectedCost, (float) $product->cost_price, 0.01);
         $this->assertEquals(5.50, (float) $product->selling_price);
         $this->assertCount(2, $product->boms);
+    }
+
+    public function test_operations_hourly_report_appears_in_filtered_table_with_trend_and_work_order_delivers_to_warehouse(): void
+    {
+        $ops = User::where('role', 'operations')->first();
+        $machine = Machine::first();
+        $today = now()->toDateString();
+
+        $this->actingAs($ops)->post(route('operations.hourlyReports.store'), [
+            'machine_id' => $machine->id,
+            'operator_name' => 'مشغل اختبار الساعة',
+            'report_date' => $today,
+            'shift' => '1',
+            'hour_slot' => '08:00 - 09:00',
+            'units_produced' => 2000,
+            'belt_speed_m_min' => 40,
+            'waste_units' => 20,
+            'downtime_minutes' => 0,
+        ])->assertRedirect();
+
+        $this->actingAs($ops)->post(route('operations.hourlyReports.store'), [
+            'machine_id' => $machine->id,
+            'operator_name' => 'مشغل اختبار الساعة',
+            'report_date' => $today,
+            'shift' => '1',
+            'hour_slot' => '09:00 - 10:00',
+            'units_produced' => 2500,
+            'belt_speed_m_min' => 45,
+            'waste_units' => 10,
+            'downtime_minutes' => 0,
+        ])->assertRedirect();
+
+        $res = $this->actingAs($ops)->get(route('operations.hourlyReports', [
+            'date_from' => $today,
+            'date_to' => $today,
+            'machine_id' => $machine->id,
+            'shift' => '1',
+        ]));
+
+        $res->assertStatus(200);
+        $res->assertSee('مشغل اختبار الساعة');
+        $res->assertSee('تصاعد +25%');
+
+        // Verify work order completion delivers finished goods to Warehouse
+        $product = Product::first();
+        $beforeStock = (float) $product->current_stock;
+        $wo = ProductionOrder::create([
+            'order_number' => 'WO-TEST-999',
+            'factory_id' => $machine->factory_id,
+            'product_id' => $product->id,
+            'machine_id' => $machine->id,
+            'planned_quantity' => 1000,
+            'produced_quantity' => 0,
+            'defective_quantity' => 0,
+            'status' => 'in_progress',
+        ]);
+
+        $this->actingAs($ops)->post(route('operations.workOrders.status', $wo->id), [
+            'status' => 'completed',
+            'produced_quantity' => 1000,
+            'defective_quantity' => 15,
+        ])->assertRedirect();
+
+        $this->assertEquals($beforeStock + 1000, (float) $product->fresh()->current_stock);
+        $this->assertDatabaseHas('stock_movements', [
+            'type' => 'receipt_factory_internal',
+            'reference_type' => 'factory',
+            'reference_id' => $machine->factory_id,
+        ]);
     }
 }

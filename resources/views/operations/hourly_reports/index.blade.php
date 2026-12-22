@@ -336,87 +336,85 @@
                 <table class="w-full text-right text-xs">
                     <thead>
                         <tr class="bg-slate-100/90 text-slate-700 border-b border-slate-200 font-black text-[11px] whitespace-nowrap">
-                            <th class="py-3 px-3 text-center">م</th>
-                            <th class="py-3 px-3">التاريخ</th>
-                            <th class="py-3 px-3">الوردية</th>
-                            <th class="py-3 px-3">الفترة (الساعة)</th>
-                            <th class="py-3 px-3">الماكينة</th>
-                            <th class="py-3 px-3">الصنف المشغل ومحتوياته</th>
-                            <th class="py-3 px-3 text-center">الإنتاج (قطعة)</th>
-                            <th class="py-3 px-3 text-center">السرعة (قطعة/د)</th>
+                            <th class="py-3 px-2.5 text-center">م</th>
+                            <th class="py-3 px-3">التاريخ والوردية والساعة</th>
+                            <th class="py-3 px-3">الماكينة والصنف</th>
+                            <th class="py-3 px-3 text-center">الإنتاج والاتجاه</th>
+                            <th class="py-3 px-3 text-center">الهادر (الهالك)</th>
                             <th class="py-3 px-3 text-center">كفاءة OEE</th>
-                            <th class="py-3 px-3 text-center">الهادر (قطعة)</th>
-                            <th class="py-3 px-3 text-center">التوقف (دقيقة)</th>
-                            <th class="py-3 px-3">سبب التوقف</th>
-                            <th class="py-3 px-3">الإجراء المتخذ</th>
-                            <th class="py-3 px-3">المشغل</th>
-                            <th class="py-3 px-3 text-center">إجراءات</th>
+                            <th class="py-3 px-3 text-center">التوقف والسبب</th>
+                            <th class="py-3 px-3">المشغل والإجراء</th>
+                            <th class="py-3 px-2.5 text-center">تعديل</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 font-medium text-slate-800 text-[11px]">
                         @forelse($reports as $index => $rep)
+                            @php
+                                $trend = $trendMap[$rep->id] ?? ['direction' => 'first', 'percent' => 0];
+                                $wastePct = $rep->units_produced > 0 ? round(($rep->waste_units / $rep->units_produced) * 100, 1) : 0;
+                                $actProd = $rep->active_product;
+                            @endphp
                             <tr class="hover:bg-slate-50/80 transition {{ $rep->downtime_minutes > 0 ? 'bg-amber-50/30' : '' }}">
-                                <td class="py-3 px-3 text-center font-bold text-slate-400">
+                                <td class="py-3 px-2.5 text-center font-bold text-slate-400">
                                     {{ $reports->firstItem() + $index }}
                                 </td>
-                                <td class="py-3 px-3 font-bold whitespace-nowrap">
-                                    {{ $rep->report_date ? $rep->report_date->format('Y-m-d') : '-' }}
+                                <td class="py-3 px-3 whitespace-nowrap space-y-1">
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="font-bold text-slate-900">{{ $rep->report_date ? $rep->report_date->format('Y-m-d') : '-' }}</span>
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-black border {{ $rep->shift_badge_class }}">{{ $rep->shift_label }}</span>
+                                    </div>
+                                    <div class="font-mono font-bold text-[11px] text-slate-600 dir-ltr text-right">{{ $rep->hour_slot }}</div>
                                 </td>
-                                <td class="py-3 px-3 whitespace-nowrap">
-                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black border {{ $rep->shift_badge_class }}">
-                                        {{ $rep->shift_label }}
-                                    </span>
-                                </td>
-                                <td class="py-3 px-3 font-mono font-bold text-slate-900 whitespace-nowrap dir-ltr text-right">
-                                    {{ $rep->hour_slot }}
-                                </td>
-                                <td class="py-3 px-3 whitespace-nowrap">
-                                    <div class="font-extrabold text-slate-900">{{ $rep->machine->name }}</div>
-                                    <span class="text-[10px] text-slate-400">{{ $rep->machine->code }}</span>
-                                </td>
-                                <td class="py-3 px-3 min-w-[200px]">
-                                    @php $actProd = $rep->active_product; @endphp
+                                <td class="py-3 px-3 min-w-[210px]">
+                                    <div class="font-extrabold text-slate-900 mb-1">{{ $rep->machine->name }} <span class="text-[10px] font-normal text-slate-400">({{ $rep->machine->code }})</span></div>
                                     @if($actProd)
                                         <div class="flex items-center gap-2">
                                             @if($actProd->image_url)
-                                                <img src="{{ $actProd->image_url }}" alt="{{ $actProd->name }}" class="w-8 h-8 rounded-lg object-cover border border-slate-200 cursor-pointer flex-shrink-0" onclick="openImageModal('{{ $actProd->image_url }}')">
+                                                <img src="{{ $actProd->image_url }}" alt="{{ $actProd->name }}" class="w-7 h-7 rounded-lg object-cover border border-slate-200 cursor-pointer flex-shrink-0" onclick="openImageModal('{{ $actProd->image_url }}')">
                                             @endif
-                                            <div>
-                                                <b class="text-slate-900 block truncate max-w-[180px]">{{ $actProd->name }}</b>
-                                                <span class="text-[10px] text-slate-400">{{ $actProd->code }}</span>
-                                            </div>
+                                            <span class="text-slate-600 font-bold truncate max-w-[180px]">{{ $actProd->name }}</span>
                                         </div>
                                     @else
                                         <span class="text-slate-400 italic">غير محدد</span>
                                     @endif
                                 </td>
-                                <td class="py-3 px-3 text-center font-black text-slate-900 font-mono text-xs whitespace-nowrap">
-                                    {{ number_format($rep->units_produced) }}
-                                </td>
-                                <td class="py-3 px-3 text-center font-bold text-blue-700 font-mono whitespace-nowrap">
-                                    {{ $rep->belt_speed_m_min }}
+                                <td class="py-3 px-3 text-center whitespace-nowrap space-y-1">
+                                    <div class="font-black text-slate-900 font-mono text-xs">{{ number_format($rep->units_produced) }} ق</div>
+                                    @if($trend['direction'] === 'up')
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800">
+                                            <i class="fa-solid fa-arrow-trend-up"></i> تصاعد +{{ $trend['percent'] }}%
+                                        </span>
+                                    @elseif($trend['direction'] === 'down')
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-100 text-rose-800">
+                                            <i class="fa-solid fa-arrow-trend-down"></i> انخفاض -{{ $trend['percent'] }}%
+                                        </span>
+                                    @elseif($trend['direction'] === 'flat')
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">ثابت 0%</span>
+                                    @else
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700">ساعة مرجعية</span>
+                                    @endif
                                 </td>
                                 <td class="py-3 px-3 text-center whitespace-nowrap">
+                                    <div class="font-black font-mono {{ $rep->waste_units > 0 ? 'text-rose-600' : 'text-slate-400' }}">{{ number_format($rep->waste_units) }} ق</div>
+                                    <div class="text-[10px] text-slate-400 font-mono">{{ $wastePct }}% هالك</div>
+                                </td>
+                                <td class="py-3 px-3 text-center whitespace-nowrap space-y-1">
                                     <span class="px-2 py-0.5 rounded-lg font-black text-xs font-mono {{ $rep->efficiency_rate >= 90 ? 'bg-emerald-100 text-emerald-800' : ($rep->efficiency_rate >= 75 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800') }}">
                                         {{ $rep->efficiency_rate }}%
                                     </span>
+                                    <div class="text-[10px] text-blue-600 font-mono font-bold">{{ $rep->belt_speed_m_min }} ق/د</div>
                                 </td>
-                                <td class="py-3 px-3 text-center font-bold font-mono whitespace-nowrap {{ $rep->waste_units > 0 ? 'text-rose-600' : 'text-slate-400' }}">
-                                    {{ $rep->waste_units }}
+                                <td class="py-3 px-3 text-center max-w-[180px]">
+                                    <span class="inline-block px-2 py-0.5 rounded font-bold font-mono {{ $rep->downtime_minutes > 0 ? 'text-amber-700 bg-amber-100/70' : 'text-slate-400' }}">
+                                        {{ $rep->downtime_minutes }} د
+                                    </span>
+                                    <div class="text-[10px] text-slate-500 truncate mt-0.5" title="{{ $rep->downtime_reason }}">{{ $rep->downtime_reason ?: 'تشغيل منتظم' }}</div>
                                 </td>
-                                <td class="py-3 px-3 text-center font-bold font-mono whitespace-nowrap {{ $rep->downtime_minutes > 0 ? 'text-amber-700 bg-amber-100/60 rounded' : 'text-slate-400' }}">
-                                    {{ $rep->downtime_minutes }}
+                                <td class="py-3 px-3 max-w-[170px]">
+                                    <div class="font-bold text-slate-800 truncate">{{ $rep->operator_name }}</div>
+                                    <div class="text-[10px] text-slate-400 truncate" title="{{ $rep->actions_taken }}">{{ $rep->actions_taken ?: '-' }}</div>
                                 </td>
-                                <td class="py-3 px-3 text-slate-600 max-w-[180px] truncate" title="{{ $rep->downtime_reason }}">
-                                    {{ $rep->downtime_reason ?: 'تشغيل منتظم' }}
-                                </td>
-                                <td class="py-3 px-3 text-slate-500 max-w-[180px] truncate" title="{{ $rep->actions_taken }}">
-                                    {{ $rep->actions_taken ?: '-' }}
-                                </td>
-                                <td class="py-3 px-3 font-bold text-slate-700 whitespace-nowrap">
-                                    {{ $rep->operator_name }}
-                                </td>
-                                <td class="py-3 px-3 text-center whitespace-nowrap">
+                                <td class="py-3 px-2.5 text-center whitespace-nowrap">
                                     @if($rep->is_editable)
                                         <button type="button" onclick="openEditReportModal({{ json_encode([
                                             'id' => $rep->id,

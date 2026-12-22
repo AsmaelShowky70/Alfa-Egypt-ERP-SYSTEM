@@ -13,6 +13,8 @@ use App\Models\PurchaseRequisition;
 use App\Models\PurchaseRequisitionItem;
 use App\Models\RawMaterial;
 use App\Models\SalesOrder;
+use App\Models\StockMovement;
+use App\Models\StockMovementItem;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -262,6 +264,7 @@ class OperationsController extends Controller
             'defective_quantity' => 'nullable|numeric|min:0',
         ]);
 
+        $wasCompleted = $productionOrder->status === 'completed';
         $productionOrder->status = $validated['status'];
 
         if (isset($validated['produced_quantity'])) {
@@ -283,11 +286,45 @@ class OperationsController extends Controller
             if ($productionOrder->salesOrder) {
                 $productionOrder->salesOrder->update(['status' => 'ready_in_warehouse']);
             }
+
+            // Deliver finished goods to Finished Goods Warehouse once when order completes
+            $producedQty = (float) $productionOrder->produced_quantity;
+            if (! $wasCompleted && $producedQty > 0 && $productionOrder->product) {
+                $product = $productionOrder->product;
+                $product->increment('current_stock', $producedQty);
+
+                $unitCost = (float) $product->cost_price;
+                $movement = StockMovement::create([
+                    'voucher_number' => 'FG-IN-'.date('Ymd').'-'.strtoupper(Str::random(4)),
+                    'type' => 'receipt_factory_internal',
+                    'reference_type' => 'factory',
+                    'reference_id' => $productionOrder->factory_id,
+                    'warehouse_manager_id' => Auth::id(),
+                    'voucher_date' => now()->toDateString(),
+                    'total_value' => round($producedQty * $unitCost, 2),
+                    'received_or_delivered_by' => Auth::user()?->name ?? 'مدير التشغيل',
+                    'notes' => 'توريد منتج تام إلى المخزن من أمر تشغيل '.$productionOrder->order_number,
+                ]);
+
+                StockMovementItem::create([
+                    'stock_movement_id' => $movement->id,
+                    'item_type' => 'product',
+                    'item_id' => $product->id,
+                    'item_name' => $product->name,
+                    'unit' => $product->unit ?? 'قطعة',
+                    'quantity' => $producedQty,
+                    'unit_cost' => $unitCost,
+                    'total_cost' => round($producedQty * $unitCost, 2),
+                    'notes' => 'أمر تشغيل '.$productionOrder->order_number,
+                ]);
+            }
         }
 
         $productionOrder->save();
 
-        return back()->with('success', 'تم تحديث حالة أمر التشغيل بنجاح.');
+        return back()->with('success', $validated['status'] === 'completed'
+            ? 'تم إتمام أمر التشغيل وتوريد المنتج التام إلى المخزن وتحديث حالة الطلبية للمبيعات بنجاح.'
+            : 'تم تحديث حالة ونسبة تجهيز أمر التشغيل بنجاح.');
     }
 
     // ================= HOURLY MACHINE REPORTS =================
@@ -372,7 +409,7 @@ class OperationsController extends Controller
         }
 
         if (! empty($dateFrom) && ! empty($dateTo)) {
-            $query->whereBetween('report_date', [$dateFrom, $dateTo]);
+            $query->whereDate('report_date', '>=', $dateFrom)->whereDate('report_date', '<=', $dateTo);
         } elseif (! empty($dateFrom)) {
             $query->whereDate('report_date', '>=', $dateFrom);
         } elseif (! empty($dateTo)) {
@@ -497,8 +534,35 @@ class OperationsController extends Controller
         $reports = $query->orderBy('report_date', 'desc')
             ->orderBy('shift', 'asc')
             ->orderBy('hour_slot', 'asc')
+            ->orderBy('id', 'asc')
             ->paginate(50)
             ->withQueryString();
+
+        // Compute hour-over-hour production trend (تصاعد / انخفاض) per machine
+        $trendMap = [];
+        $chronological = $reports->getCollection()
+            ->sortBy(fn ($r) => ($r->report_date?->format('Y-m-d') ?? '').'|'.$r->shift.'|'.$r->hour_slot.'|'.str_pad((string) $r->id, 10, '0', STR_PAD_LEFT))
+            ->values();
+        $prevByMachine = [];
+        foreach ($chronological as $rep) {
+            $mid = $rep->machine_id;
+            if (! isset($prevByMachine[$mid])) {
+                $trendMap[$rep->id] = ['direction' => 'first', 'percent' => 0.0];
+            } else {
+                $prevUnits = (float) $prevByMachine[$mid]->units_produced;
+                $currUnits = (float) $rep->units_produced;
+                if ($prevUnits > 0) {
+                    $pct = round((($currUnits - $prevUnits) / $prevUnits) * 100, 1);
+                } else {
+                    $pct = $currUnits > 0 ? 100.0 : 0.0;
+                }
+                $trendMap[$rep->id] = [
+                    'direction' => $pct > 0 ? 'up' : ($pct < 0 ? 'down' : 'flat'),
+                    'percent' => abs($pct),
+                ];
+            }
+            $prevByMachine[$mid] = $rep;
+        }
 
         if ($isWipesSupervisor) {
             $machines = $wipesMachine
@@ -527,7 +591,8 @@ class OperationsController extends Controller
             $totalOutputAllTime = (float) (clone $mReportsAll)->sum('units_produced');
 
             $mReportsMonth = HourlyMachineReport::where('machine_id', $m->id)
-                ->whereBetween('report_date', [$monthStart, $monthEnd]);
+                ->whereDate('report_date', '>=', $monthStart)
+                ->whereDate('report_date', '<=', $monthEnd);
 
             $monthOutput = (float) (clone $mReportsMonth)->sum('units_produced');
             $monthHours = (int) (clone $mReportsMonth)->count();
@@ -548,7 +613,7 @@ class OperationsController extends Controller
             // Period output (according to active date filter)
             $mReportsPeriod = HourlyMachineReport::where('machine_id', $m->id);
             if (! empty($dateFrom) && ! empty($dateTo)) {
-                $mReportsPeriod->whereBetween('report_date', [$dateFrom, $dateTo]);
+                $mReportsPeriod->whereDate('report_date', '>=', $dateFrom)->whereDate('report_date', '<=', $dateTo);
             } elseif (! empty($dateFrom)) {
                 $mReportsPeriod->whereDate('report_date', '>=', $dateFrom);
             } elseif (! empty($dateTo)) {
@@ -617,7 +682,8 @@ class OperationsController extends Controller
             'shift2Output',
             'shift3Output',
             'shiftCustomOutput',
-            'machineAnalytics'
+            'machineAnalytics',
+            'trendMap'
         ));
     }
 

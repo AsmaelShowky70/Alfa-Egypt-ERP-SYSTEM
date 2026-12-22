@@ -38,12 +38,13 @@
     @php
         $planned = $productionOrder->planned_quantity;
         $produced = $productionOrder->produced_quantity;
+        $remaining = max(0, $planned - $produced);
         $pct = $planned > 0 ? min(100, round(($produced / $planned) * 100)) : 0;
     @endphp
     <div class="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
-        <div class="flex items-center justify-between text-xs font-bold text-slate-700">
-            <span>تقدم الإنتاج الفعلي: <b class="text-blue-600">{{ number_format($produced) }} ق</b> من إجمالي <b class="text-slate-900">{{ number_format($planned) }} ق</b></span>
-            <span class="text-blue-700 font-black text-sm">{{ $pct }}%</span>
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-700">
+            <span>تقدم الإنتاج الفعلي: <b class="text-blue-600">{{ number_format($produced) }} ق</b> من إجمالي <b class="text-slate-900">{{ number_format($planned) }} ق</b> • المتبقي للتجهيز: <b class="text-amber-700">{{ number_format($remaining) }} ق</b></span>
+            <span class="text-blue-700 font-black text-sm">{{ $pct }}% جاهز</span>
         </div>
         <div class="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
             <div class="bg-gradient-to-r from-blue-500 to-indigo-600 h-3 rounded-full transition-all" style="width: {{ $pct }}%"></div>
@@ -147,9 +148,40 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">الكمية المنتجة الفعلية الإجمالية (قطعة)</label>
-                    <input type="number" name="produced_quantity" value="{{ $productionOrder->produced_quantity }}" min="0" step="1" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black text-blue-700 focus:bg-white focus:ring-1 focus:ring-blue-600 outline-none">
+                    <label class="block text-xs font-bold text-slate-700 mb-1">نسبة التجهيز (%) — تُحسب الكمية تلقائياً</label>
+                    <div class="flex items-center gap-3">
+                        <input type="range" id="woPctSlider" min="0" max="100" value="{{ $pct }}" oninput="syncWoFromPct(this.value)" class="flex-1 accent-blue-600">
+                        <input type="number" id="woPctInput" min="0" max="100" value="{{ $pct }}" oninput="syncWoFromPct(this.value)" class="w-16 px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-center text-xs font-black text-blue-700">
+                        <span class="text-xs font-bold text-slate-500">%</span>
+                    </div>
+                    <p class="text-[11px] text-amber-700 font-bold mt-1" id="woRemainingLabel">المتبقي للتجهيز: {{ number_format($remaining) }} قطعة</p>
                 </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">الكمية المنتجة الفعلية الإجمالية (قطعة)</label>
+                    <input type="number" id="woProducedInput" name="produced_quantity" value="{{ $productionOrder->produced_quantity }}" min="0" step="1" oninput="syncWoFromQty(this.value)" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-black text-blue-700 focus:bg-white focus:ring-1 focus:ring-blue-600 outline-none">
+                </div>
+
+                <script>
+                    const woPlannedQty = {{ (float) $planned }};
+                    function syncWoFromPct(pctVal) {
+                        const pct = Math.max(0, Math.min(100, parseFloat(pctVal) || 0));
+                        document.getElementById('woPctSlider').value = pct;
+                        document.getElementById('woPctInput').value = pct;
+                        const produced = Math.round((pct / 100) * woPlannedQty);
+                        document.getElementById('woProducedInput').value = produced;
+                        const rem = Math.max(0, woPlannedQty - produced);
+                        document.getElementById('woRemainingLabel').textContent = 'المتبقي للتجهيز: ' + rem.toLocaleString('en-US') + ' قطعة';
+                    }
+                    function syncWoFromQty(qtyVal) {
+                        const produced = Math.max(0, parseFloat(qtyVal) || 0);
+                        const pct = woPlannedQty > 0 ? Math.min(100, Math.round((produced / woPlannedQty) * 100)) : 0;
+                        document.getElementById('woPctSlider').value = pct;
+                        document.getElementById('woPctInput').value = pct;
+                        const rem = Math.max(0, woPlannedQty - produced);
+                        document.getElementById('woRemainingLabel').textContent = 'المتبقي للتجهيز: ' + rem.toLocaleString('en-US') + ' قطعة';
+                    }
+                </script>
 
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">الكمية التالفة / الهادر (قطعة)</label>
