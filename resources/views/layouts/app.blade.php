@@ -265,10 +265,6 @@
                         <i class="fa-solid fa-clock-rotate-left text-emerald-600"></i>
                         <span>تقارير ساعات الماكينة</span>
                     </a>
-                    <a href="{{ route('departmentReports.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition {{ request()->routeIs('departmentReports*') ? 'bg-red-50 text-red-700 font-bold' : 'text-slate-600 hover:bg-slate-50' }}">
-                        <i class="fa-solid fa-envelope-open-text text-red-600"></i>
-                        <span>تقارير تسليم الأقسام اليومية</span>
-                    </a>
                     <a href="{{ route('tasks.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition {{ request()->routeIs('tasks*') ? 'bg-purple-50 text-purple-700 font-bold' : 'text-slate-600 hover:bg-slate-50' }}">
                         <i class="fa-solid fa-list-check text-purple-600"></i>
                         <span>تكليفات ماكينة الوايبس</span>
@@ -571,10 +567,6 @@
                         <span>ماكينات الخطوط وجاهزيتها</span>
                     </a>
                     @if(Auth::user()->email === 'fadi@alphaegypt.com' || Auth::user()->isMaintenance())
-                    <a href="{{ route('departmentReports.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition {{ request()->routeIs('departmentReports*') ? 'bg-red-50 text-red-700 font-bold' : 'text-slate-600 hover:bg-slate-50' }}">
-                        <i class="fa-solid fa-envelope-open-text text-red-600"></i>
-                        <span>تقارير تسليم الأقسام اليومية</span>
-                    </a>
                     <a href="{{ route('tasks.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition {{ request()->routeIs('tasks*') ? 'bg-purple-50 text-purple-700 font-bold' : 'text-slate-600 hover:bg-slate-50' }}">
                         <i class="fa-solid fa-business-time text-purple-600"></i>
                         <span>متابعة إنتاجية مكن الجوانتي</span>
