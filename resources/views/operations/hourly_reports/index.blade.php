@@ -3,7 +3,32 @@
 @section('title', 'تقارير فحص وتشغيل الماكينات كل ساعة')
 
 @section('content')
+@php
+    $selectedMachine = $machineId ? $machines->firstWhere('id', (int) $machineId) : null;
+@endphp
 <div class="space-y-6">
+
+    @if($selectedMachine)
+        <div class="bg-gradient-to-l from-blue-900 to-indigo-900 text-white rounded-2xl p-4 sm:p-5 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center text-lg shrink-0">
+                    <i class="fa-solid fa-microchip"></i>
+                </div>
+                <div>
+                    <span class="text-[11px] text-blue-200 font-bold block">عرض مخصص لماكينة محددة • {{ $selectedMachine->factory?->name ?? 'المصنع' }}</span>
+                    <h2 class="text-base sm:text-lg font-black">{{ $selectedMachine->name }} <span class="font-mono text-xs text-blue-200">({{ $selectedMachine->code }})</span></h2>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="openCreateModal()" class="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-xl text-xs font-black transition shadow">
+                    + تسجيل ساعة لهذه الماكينة
+                </button>
+                <a href="{{ route('operations.hourlyReports') }}" class="px-3.5 py-2 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl text-xs font-bold transition">
+                    عرض كافة الخطوط
+                </a>
+            </div>
+        </div>
+    @endif
 
     <!-- Top Action Bar -->
     <div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
@@ -845,7 +870,7 @@
                         <label class="block text-xs font-bold text-slate-700 mb-1">الماكينة *</label>
                         <select name="machine_id" id="report_machine_id" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold focus:ring-1 focus:ring-red-600 outline-none">
                             @foreach($machines as $m)
-                                <option value="{{ $m->id }}" data-speed="{{ $m->belt_speed_m_min }}">{{ $m->name }} ({{ $m->code }})</option>
+                                <option value="{{ $m->id }}" data-speed="{{ $m->belt_speed_m_min }}" {{ (int) $machineId === (int) $m->id ? 'selected' : '' }}>{{ $m->name }} ({{ $m->code }})</option>
                             @endforeach
                         </select>
                     </div>
@@ -1432,9 +1457,14 @@
                     calculateOEE();
                 }
             });
+            machineSelect.dispatchEvent(new Event('change'));
         }
-        
+
         calculateOEE();
+
+        @if(request()->boolean('open_add'))
+            openCreateModal();
+        @endif
 
         // Product specification card live preview in modal
         const productSelect = document.getElementById('report_product_id');

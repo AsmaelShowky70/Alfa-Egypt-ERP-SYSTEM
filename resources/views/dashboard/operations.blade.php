@@ -133,9 +133,14 @@
                                 <span class="text-[10px] font-bold text-emerald-700">({{ $mTodayEff }}%)</span>
                             @endif
                         </div>
-                        <a href="{{ route('operations.hourlyReports', ['machine_id' => $m->id]) }}" class="px-3 py-1.5 bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white rounded-xl text-[11px] font-extrabold transition">
-                            + تسجيل / عرض
-                        </a>
+                        <div class="flex items-center gap-1.5">
+                            <a href="{{ route('operations.hourlyReports', ['machine_id' => $m->id, 'open_add' => 1]) }}" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-[11px] font-extrabold transition shadow-xs">
+                                + تسجيل ساعة
+                            </a>
+                            <a href="{{ route('operations.hourlyReports', ['machine_id' => $m->id]) }}" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-[11px] font-bold transition">
+                                السجل
+                            </a>
+                        </div>
                     </div>
                 </div>
             @endforeach
