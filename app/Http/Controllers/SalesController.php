@@ -173,7 +173,7 @@ class SalesController extends Controller
             'customer_id' => $customer->id,
             'cost_price' => $totalCost,
             'selling_price' => $validated['selling_price'],
-            'min_selling_price' => $totalCost * 1.10,
+            'min_selling_price' => round($totalCost * 1.14, 2),
             'description' => $validated['description'],
             'status' => true,
         ]);
