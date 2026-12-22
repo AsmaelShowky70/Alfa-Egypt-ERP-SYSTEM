@@ -8,6 +8,9 @@ use App\Models\HourlyMachineReport;
 use App\Models\ProductionOrder;
 use App\Models\PurchaseOrder;
 use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 class FactoryController extends Controller
@@ -110,5 +113,28 @@ class FactoryController extends Controller
             'netProfit',
             'recentHourlyReports'
         ));
+    }
+
+    public function update(Request $request, Factory $factory): RedirectResponse
+    {
+        if (! Auth::user()->isOwner() && ! Auth::user()->isGM()) {
+            abort(403, 'غير مصرح: تعديل مسميات المصانع والمشرفين محصور بالإدارة العليا فقط (د. عزت الفيل وم. بولا الفيل).');
+        }
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'supervisor_name' => 'nullable|string|max:255',
+            'type' => 'required|in:internal,outsourced',
+            'description' => 'nullable|string|max:500',
+        ]);
+
+        $factory->update([
+            'name' => $validated['name'],
+            'supervisor_name' => $validated['supervisor_name'] ?? null,
+            'type' => $validated['type'],
+            'description' => $validated['description'] ?? $factory->description,
+        ]);
+
+        return back()->with('success', 'تم تحديث مسمى المصنع «'.$factory->name.'» بنجاح.');
     }
 }

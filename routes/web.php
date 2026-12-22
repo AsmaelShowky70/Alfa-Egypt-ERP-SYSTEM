@@ -184,6 +184,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:operations,finance,maintenance,sales,purchasing,owner,gm')->prefix('factories')->name('factories.')->group(function () {
         Route::get('/', [FactoryController::class, 'index'])->name('index');
         Route::get('/{factory}', [FactoryController::class, 'show'])->name('show');
+        Route::put('/{factory}', [FactoryController::class, 'update'])->name('update');
     });
 
     // 7. Maintenance & Engineering Department

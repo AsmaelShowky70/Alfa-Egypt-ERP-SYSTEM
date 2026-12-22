@@ -80,7 +80,7 @@
                         <span class="text-slate-300">|</span>
                         <span class="text-slate-600">سجل تجاري: 182736 - بطاقة ضريبية: 492-817-302</span>
                     </div>
-                    <p class="text-[11px] text-slate-500 mt-1">مصانع التشغيل: أوتوباك (AutoPack) - بلينز باك (PlainsPack) - مصطفى قطين (Mostafa Qattin)</p>
+                    <p class="text-[11px] text-slate-500 mt-1">مصانع التشغيل: مصنع الكوڤير - خطوط الجوانتيات - خط الوايبس</p>
                 </div>
             </div>
             <div class="text-left font-mono">

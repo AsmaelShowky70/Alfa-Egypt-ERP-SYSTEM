@@ -135,14 +135,24 @@
 
                     <div class="flex items-center justify-between text-xs pt-1 border-t border-slate-100 text-slate-500">
                         <span>الماكينات: <b>{{ $f->machines_count }}</b></span>
-                        <a href="{{ route('factories.show', $f->id) }}" class="font-bold text-brand-600 hover:underline">
-                            الملف والأرباح →
-                        </a>
+                        <div class="flex items-center gap-3">
+                            <button type="button"
+                                    onclick="openEditFactoryModal({{ $f->id }}, @js($f->name), @js($f->supervisor_name ?? ''), @js($f->type), @js($f->description ?? ''))"
+                                    class="font-bold text-amber-700 hover:text-amber-800 hover:underline flex items-center gap-1 cursor-pointer">
+                                <i class="fa-solid fa-pen text-[10px]"></i>
+                                <span>تعديل المسمى</span>
+                            </button>
+                            <a href="{{ route('factories.show', $f->id) }}" class="font-bold text-brand-600 hover:underline">
+                                الملف والأرباح →
+                            </a>
+                        </div>
                     </div>
                 </div>
             @endforeach
         </div>
     </div>
+
+    @include('factories._edit_modal')
 
     <!-- Charts & Hourly Machine Logs (كل ساعة) -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">

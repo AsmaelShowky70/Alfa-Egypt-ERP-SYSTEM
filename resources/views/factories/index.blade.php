@@ -122,14 +122,25 @@
             </div>
 
             <!-- Footer Action -->
-            <div class="p-4 bg-slate-50 border-t border-slate-100">
-                <a href="{{ route('factories.show', $fac->id) }}" class="btn-secondary w-full text-center text-xs flex items-center justify-center gap-2">
+            <div class="p-4 bg-slate-50 border-t border-slate-100 flex items-center gap-2">
+                <a href="{{ route('factories.show', $fac->id) }}" class="btn-secondary flex-1 text-center text-xs flex items-center justify-center gap-2">
                     <span>عرض تقرير الخط ومراقبة الماكينات</span>
                     <i class="fa-solid fa-arrow-left"></i>
                 </a>
+                @if(Auth::user()->isOwner() || Auth::user()->isGM())
+                    <button type="button"
+                            onclick="openEditFactoryModal({{ $fac->id }}, @js($fac->name), @js($fac->supervisor_name ?? ''), @js($fac->type), @js($fac->description ?? ''))"
+                            class="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer"
+                            title="تعديل مسمى المصنع والمشرف">
+                        <i class="fa-solid fa-pen"></i>
+                        <span>تعديل</span>
+                    </button>
+                @endif
             </div>
         </div>
         @endforeach
     </div>
 </div>
+
+@include('factories._edit_modal')
 @endsection

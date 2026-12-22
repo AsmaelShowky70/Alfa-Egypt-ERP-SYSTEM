@@ -192,6 +192,24 @@ class AlfaErpEndToEndTest extends TestCase
         $firstFactory = $factories->first();
         $responseFac = $this->actingAs($gm)->get('/factories/'.$firstFactory->id);
         $responseFac->assertStatus(200);
+
+        // Only Owner & GM can update factory names/supervisors
+        $salesUser = User::where('role', 'sales')->first();
+        $this->actingAs($salesUser)->put(route('factories.update', $firstFactory->id), [
+            'name' => 'مسمى غير مصرح',
+            'type' => 'internal',
+        ])->assertStatus(403);
+
+        $this->actingAs($gm)->put(route('factories.update', $firstFactory->id), [
+            'name' => 'مصنع الكوڤير المحدث',
+            'supervisor_name' => 'جرجس أنور',
+            'type' => 'internal',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('factories', [
+            'id' => $firstFactory->id,
+            'name' => 'مصنع الكوڤير المحدث',
+        ]);
     }
 
     /**

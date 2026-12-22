@@ -20,7 +20,7 @@
                 </div>
                 <h1 class="text-2xl font-black text-slate-800 mt-1">تقارير المخازن وحركة الأصناف والخامات</h1>
                 <p class="text-xs text-slate-500 mt-0.5">
-                    كشوفات فورية لحركات الاستلام، الصرف، والتسليم مع المصانع (أوتوباك، بلينز باك، مصطفى قطين) والموردين والعملاء
+                    كشوفات فورية لحركات الاستلام، الصرف، والتسليم مع المصانع وخطوط الإنتاج والموردين والعملاء
                 </p>
             </div>
         </div>
@@ -346,7 +346,7 @@
                 </div>
                 <div>
                     <h3 class="text-base font-black text-slate-900">إضافة مصنع جديد للنظام</h3>
-                    <p class="text-xs text-slate-400">تثبيت المصانع الثلاثة (أوتوباك، بلينز باك، مصطفى قطين) مع إمكانية التوسع</p>
+                    <p class="text-xs text-slate-400">إضافة مصنع أو خط إنتاج جديد بالمستودع</p>
                 </div>
             </div>
             <button onclick="closeFactoryModal()" class="text-slate-400 hover:text-slate-600 text-lg">
