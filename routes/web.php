@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepartmentReportController;
+use App\Http\Controllers\ExecutivePricingController;
 use App\Http\Controllers\FactoryController;
 use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\MaintenanceController;
@@ -205,7 +206,11 @@ Route::middleware('auth')->group(function () {
         Route::post('/{user}/reset-password', [UserController::class, 'resetPassword'])->name('resetPassword');
     });
 
-    // 8.5 Daily Department Reports to Top Management (تسليم تقرير اليوم للإدارة العليا)
+    // 8.5 Daily Department Reports & Executive Pricing Center
+    Route::get('/executive/pricing', [ExecutivePricingController::class, 'index'])->name('executive.pricing');
+    Route::put('/executive/pricing/raw-material/{rawMaterial}', [ExecutivePricingController::class, 'updateRawMaterial'])->name('executive.pricing.raw');
+    Route::put('/executive/pricing/product/{product}', [ExecutivePricingController::class, 'updateProduct'])->name('executive.pricing.product');
+
     Route::get('/department-reports', [DepartmentReportController::class, 'index'])->name('departmentReports.index');
     Route::post('/department-reports', [DepartmentReportController::class, 'store'])->name('departmentReports.store');
     Route::post('/department-reports/{report}/review', [DepartmentReportController::class, 'markReviewed'])->name('departmentReports.review');

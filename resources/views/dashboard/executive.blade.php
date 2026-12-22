@@ -19,6 +19,10 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-3">
+            <a href="{{ route('executive.pricing') }}" class="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs rounded-xl shadow-lg transition flex items-center gap-2">
+                <i class="fa-solid fa-coins"></i>
+                <span>تسعير الخامات والكوڤير (+14%)</span>
+            </a>
             <a href="{{ route('factories.index') }}" class="px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold text-xs rounded-xl shadow-lg shadow-red-600/30 transition flex items-center gap-2">
                 <i class="fa-solid fa-chart-pie"></i>
                 <span>تقرير أرباح المصانع الـ 6</span>

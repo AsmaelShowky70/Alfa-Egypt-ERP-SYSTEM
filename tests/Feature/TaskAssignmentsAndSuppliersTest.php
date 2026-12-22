@@ -277,4 +277,30 @@ class TaskAssignmentsAndSuppliersTest extends TestCase
             ->assertRedirect();
         $this->assertTrue($report->fresh()->is_reviewed);
     }
+
+    public function test_executive_pricing_center_is_exclusive_to_top_management(): void
+    {
+        $owner = User::where('role', 'owner')->first();
+        $raw = RawMaterial::where('category', '!=', 'spare_part')->first();
+        $prod = Product::first();
+
+        // Sales cannot access or update executive pricing
+        $this->actingAs($this->sales)->get(route('executive.pricing'))->assertStatus(403);
+        $this->actingAs($this->sales)->put(route('executive.pricing.raw', $raw->id), ['unit_cost' => 10])->assertStatus(403);
+        $this->actingAs($this->sales)->put(route('executive.pricing.product', $prod->id), ['cost_price' => 10, 'selling_price' => 15])->assertStatus(403);
+
+        // Owner can access and update both raw material and product prices
+        $this->actingAs($owner)->get(route('executive.pricing'))->assertStatus(200);
+        $this->actingAs($owner)->put(route('executive.pricing.raw', $raw->id), ['unit_cost' => 12.50])->assertRedirect();
+        $this->assertEquals(12.50, (float) $raw->fresh()->unit_cost);
+
+        $this->actingAs($owner)->put(route('executive.pricing.product', $prod->id), [
+            'cost_price' => 10.00,
+            'selling_price' => 12.00,
+        ])->assertRedirect();
+        $prod->refresh();
+        $this->assertEquals(10.00, (float) $prod->cost_price);
+        $this->assertEquals(12.00, (float) $prod->selling_price);
+        $this->assertEquals(11.40, (float) $prod->min_selling_price);
+    }
 }

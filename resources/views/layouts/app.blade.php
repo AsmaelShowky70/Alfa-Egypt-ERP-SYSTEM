@@ -285,7 +285,7 @@
                     $finOpen = !$isExecNav || request()->routeIs('finance*');
                     $facOpen = !$isExecNav || request()->routeIs('factories*');
                     $maintOpen = !$isExecNav || request()->routeIs('maintenance*');
-                    $adminOpen = !$isExecNav || request()->routeIs('tasks*') || request()->routeIs('users*');
+                    $adminOpen = !$isExecNav || request()->routeIs('tasks*') || request()->routeIs('users*') || request()->routeIs('executive.pricing*') || request()->routeIs('departmentReports*');
                 @endphp
 
                 <!-- 1. المبيعات والعملاء -->
@@ -595,6 +595,10 @@
                         <i id="icon_nav_admin" class="fa-solid fa-chevron-down text-[10px] text-slate-400 transition-transform duration-200 {{ $adminOpen ? 'rotate-180' : '' }}"></i>
                     </button>
                     <div id="nav_admin" class="px-2 pb-2 space-y-1 {{ $adminOpen ? '' : 'hidden' }}">
+                    <a href="{{ route('executive.pricing') }}" class="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition {{ request()->routeIs('executive.pricing*') ? 'bg-amber-100 text-amber-900 font-bold' : 'text-slate-600 hover:bg-slate-50' }}">
+                        <i class="fa-solid fa-coins text-amber-600"></i>
+                        <span>مركز تسعير الخامات والكوڤير</span>
+                    </a>
                     <a href="{{ route('departmentReports.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition {{ request()->routeIs('departmentReports*') ? 'bg-red-50 text-red-700 font-bold' : 'text-slate-600 hover:bg-slate-50' }}">
                         <i class="fa-solid fa-envelope-open-text text-red-600"></i>
                         <span>تقارير تسليم الأقسام اليومية</span>
