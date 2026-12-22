@@ -131,6 +131,53 @@
                     </a>
                 @endif
 
+                <!-- Top Management Daily Delivery Notifications Bell -->
+                @if(Auth::user()->isTopManagement())
+                <div class="relative" id="execNotifDropdown">
+                    <button id="execNotifBtn" type="button" class="relative flex items-center gap-2 bg-neutral-900 hover:bg-neutral-800 text-xs px-3 py-1.5 rounded-lg border border-neutral-700 text-slate-200 transition cursor-pointer select-none" title="إشعارات تسليم التقارير والمهام اليومية">
+                        <i class="fa-solid fa-bell {{ ($execPendingCount ?? 0) > 0 ? 'text-amber-400 animate-pulse' : 'text-emerald-400' }}"></i>
+                        <span class="hidden sm:inline font-bold">إشعارات التسليم</span>
+                        @if(($execPendingCount ?? 0) > 0)
+                            <span class="bg-amber-500 text-slate-950 font-black text-[10px] px-1.5 py-0.5 rounded-full leading-none">{{ $execPendingCount }}</span>
+                        @else
+                            <span class="bg-emerald-500 text-slate-950 font-black text-[10px] px-1.5 py-0.5 rounded-full leading-none">✓</span>
+                        @endif
+                    </button>
+                    <div id="execNotifMenu" class="dropdown-menu-custom absolute left-0 top-full pt-1.5 w-80 sm:w-96 hidden z-50 text-slate-800">
+                        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+                            <div class="px-4 py-3 bg-slate-900 text-white flex items-center justify-between">
+                                <div>
+                                    <div class="text-xs font-black">إشعارات تسليم الأقسام اليوم</div>
+                                    <div class="text-[10px] text-slate-300">متابعة تسليم المهام والتقارير اليومية ({{ date('Y-m-d') }})</div>
+                                </div>
+                                <div class="flex items-center gap-1.5 text-[10px] font-bold">
+                                    <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">تم: {{ $execDeliveredCount ?? 0 }}</span>
+                                    <span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">متبقي: {{ $execPendingCount ?? 0 }}</span>
+                                </div>
+                            </div>
+                            <div class="max-h-80 overflow-y-auto divide-y divide-slate-100">
+                                @foreach($execNotifications ?? [] as $notif)
+                                    <a href="{{ $notif['route'] }}" class="flex items-start gap-3 px-4 py-2.5 hover:bg-slate-50 transition">
+                                        <div class="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 text-xs {{ $notif['delivered'] ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700' }}">
+                                            <i class="fa-solid {{ $notif['icon'] }}"></i>
+                                        </div>
+                                        <div class="flex-1 min-w-0">
+                                            <div class="flex items-center justify-between gap-2">
+                                                <span class="text-xs font-black text-slate-900 truncate">{{ $notif['dept'] }}</span>
+                                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full flex-shrink-0 {{ $notif['delivered'] ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800' }}">
+                                                    {{ $notif['delivered'] ? 'تم التسليم ✓' : 'لم يُسلم' }}
+                                                </span>
+                                            </div>
+                                            <p class="text-[11px] text-slate-500 mt-0.5 truncate">{{ $notif['title'] }}</p>
+                                        </div>
+                                    </a>
+                                @endforeach
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                @endif
+
                 <!-- Role Badge (Production Mode - Role Switching Disabled) -->
                 <div class="hidden md:flex items-center gap-2 bg-neutral-900 text-xs px-3 py-1.5 rounded-lg border border-neutral-800 text-slate-200">
                     <i class="fa-solid fa-user-shield text-red-500"></i>
@@ -216,13 +263,29 @@
                 </div>
                 @endif
 
+                @php
+                    $isExecNav = Auth::user()->isOwner() || Auth::user()->isGM();
+                    $salesOpen = !$isExecNav || request()->routeIs('sales*');
+                    $opsOpen = !$isExecNav || request()->routeIs('operations*');
+                    $whOpen = !$isExecNav || request()->routeIs('warehouse*');
+                    $purchOpen = !$isExecNav || request()->routeIs('purchasing*');
+                    $finOpen = !$isExecNav || request()->routeIs('finance*');
+                    $facOpen = !$isExecNav || request()->routeIs('factories*');
+                    $maintOpen = !$isExecNav || request()->routeIs('maintenance*');
+                    $adminOpen = !$isExecNav || request()->routeIs('tasks*') || request()->routeIs('users*');
+                @endphp
+
                 <!-- 1. المبيعات والعملاء -->
                 @if(Auth::user()->isOwner() || Auth::user()->isGM() || Auth::user()->isSales())
-                <div class="space-y-1">
-                    <div class="flex items-center justify-between px-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">
-                        <span>المبيعات والعملاء</span>
-                        <i class="fa-solid fa-bag-shopping text-emerald-500"></i>
-                    </div>
+                <div class="border border-slate-100 rounded-2xl bg-slate-50/40 overflow-hidden">
+                    <button type="button" onclick="toggleNavGroup('nav_sales')" class="w-full flex items-center justify-between px-3 py-2.5 text-xs font-extrabold text-slate-700 hover:bg-slate-100/80 transition cursor-pointer">
+                        <span class="flex items-center gap-2">
+                            <i class="fa-solid fa-bag-shopping text-emerald-600"></i>
+                            <span>المبيعات والعملاء</span>
+                        </span>
+                        <i id="icon_nav_sales" class="fa-solid fa-chevron-down text-[10px] text-slate-400 transition-transform duration-200 {{ $salesOpen ? 'rotate-180' : '' }}"></i>
+                    </button>
+                    <div id="nav_sales" class="px-2 pb-2 space-y-1 {{ $salesOpen ? '' : 'hidden' }}">
                     <a href="{{ route('sales.customers') }}" class="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition {{ request()->routeIs('sales.customers*') ? 'bg-emerald-50 text-brand-700 font-bold' : 'text-slate-600 hover:bg-slate-50' }}">
                         <i class="fa-solid fa-users text-emerald-600"></i>
                         <span>قائمة العملاء واللوجوهات</span>
@@ -240,16 +303,21 @@
                         <i class="fa-solid fa-plus-circle"></i>
                         <span>تسجيل طلب جديد لعميل</span>
                     </a>
+                    </div>
                 </div>
                 @endif
 
                 <!-- 2. التشغيل والإنتاج -->
                 @if(Auth::user()->isOwner() || Auth::user()->isGM() || Auth::user()->isOperations())
-                <div class="space-y-1">
-                    <div class="flex items-center justify-between px-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">
-                        <span>إدارة التشغيل والإنتاج</span>
-                        <i class="fa-solid fa-industry text-blue-500"></i>
-                    </div>
+                <div class="border border-slate-100 rounded-2xl bg-slate-50/40 overflow-hidden">
+                    <button type="button" onclick="toggleNavGroup('nav_operations')" class="w-full flex items-center justify-between px-3 py-2.5 text-xs font-extrabold text-slate-700 hover:bg-slate-100/80 transition cursor-pointer">
+                        <span class="flex items-center gap-2">
+                            <i class="fa-solid fa-industry text-blue-600"></i>
+                            <span>إدارة التشغيل والإنتاج</span>
+                        </span>
+                        <i id="icon_nav_operations" class="fa-solid fa-chevron-down text-[10px] text-slate-400 transition-transform duration-200 {{ $opsOpen ? 'rotate-180' : '' }}"></i>
+                    </button>
+                    <div id="nav_operations" class="px-2 pb-2 space-y-1 {{ $opsOpen ? '' : 'hidden' }}">
                     <a href="{{ route('operations.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition {{ request()->routeIs('operations.index') ? 'bg-blue-50 text-blue-700 font-bold' : 'text-slate-600 hover:bg-slate-50' }}">
                         <i class="fa-solid fa-sliders text-blue-600"></i>
                         <span>تخطيط أوامر التشغيل</span>
@@ -285,16 +353,21 @@
                         <i class="fa-solid fa-boxes-stacked text-blue-600"></i>
                         <span>أرصدة المخازن (عرض لحظي)</span>
                     </a>
+                    </div>
                 </div>
                 @endif
 
                 <!-- 3. المخازن المركزية -->
                 @if(Auth::user()->isOwner() || Auth::user()->isGM() || Auth::user()->isWarehouse())
-                <div class="space-y-1">
-                    <div class="flex items-center justify-between px-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">
-                        <span>المخازن المركزية</span>
-                        <i class="fa-solid fa-warehouse text-amber-500"></i>
-                    </div>
+                <div class="border border-slate-100 rounded-2xl bg-slate-50/40 overflow-hidden">
+                    <button type="button" onclick="toggleNavGroup('nav_warehouse')" class="w-full flex items-center justify-between px-3 py-2.5 text-xs font-extrabold text-slate-700 hover:bg-slate-100/80 transition cursor-pointer">
+                        <span class="flex items-center gap-2">
+                            <i class="fa-solid fa-warehouse text-amber-600"></i>
+                            <span>المخازن المركزية</span>
+                        </span>
+                        <i id="icon_nav_warehouse" class="fa-solid fa-chevron-down text-[10px] text-slate-400 transition-transform duration-200 {{ $whOpen ? 'rotate-180' : '' }}"></i>
+                    </button>
+                    <div id="nav_warehouse" class="px-2 pb-2 space-y-1 {{ $whOpen ? '' : 'hidden' }}">
                     <a href="{{ route('warehouse.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition {{ request()->routeIs('warehouse.index') ? 'bg-amber-50 text-amber-700 font-bold' : 'text-slate-600 hover:bg-slate-50' }}">
                         <i class="fa-solid fa-boxes-stacked text-amber-600"></i>
                         <span>نظرة عامة على المخزن</span>
@@ -340,16 +413,21 @@
                         <i class="fa-solid fa-box-archive text-amber-600"></i>
                         <span>أرشيف التقارير المعتمدة</span>
                     </a>
+                    </div>
                 </div>
                 @endif
 
                 <!-- 4. المشتريات والتوريدات -->
                 @if(Auth::user()->isOwner() || Auth::user()->isGM() || Auth::user()->isPurchasing())
-                <div class="space-y-1">
-                    <div class="flex items-center justify-between px-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">
-                        <span>المشتريات وسلاسل الإمداد</span>
-                        <i class="fa-solid fa-cart-flatbed text-purple-500"></i>
-                    </div>
+                <div class="border border-slate-100 rounded-2xl bg-slate-50/40 overflow-hidden">
+                    <button type="button" onclick="toggleNavGroup('nav_purchasing')" class="w-full flex items-center justify-between px-3 py-2.5 text-xs font-extrabold text-slate-700 hover:bg-slate-100/80 transition cursor-pointer">
+                        <span class="flex items-center gap-2">
+                            <i class="fa-solid fa-cart-flatbed text-purple-600"></i>
+                            <span>المشتريات وسلاسل الإمداد</span>
+                        </span>
+                        <i id="icon_nav_purchasing" class="fa-solid fa-chevron-down text-[10px] text-slate-400 transition-transform duration-200 {{ $purchOpen ? 'rotate-180' : '' }}"></i>
+                    </button>
+                    <div id="nav_purchasing" class="px-2 pb-2 space-y-1 {{ $purchOpen ? '' : 'hidden' }}">
                     <a href="{{ route('purchasing.warehouseShortages') }}" class="flex items-center justify-between px-3 py-2 rounded-xl text-sm font-medium transition {{ request()->routeIs('purchasing.warehouseShortages*') ? 'bg-purple-50 text-purple-700 font-bold' : 'text-slate-600 hover:bg-slate-50' }}">
                         <div class="flex items-center gap-3">
                             <i class="fa-solid fa-triangle-exclamation text-rose-500"></i>
@@ -383,16 +461,21 @@
                         <i class="fa-solid fa-handshake text-purple-600"></i>
                         <span>سجل الموردين والتصنيع الخارجي</span>
                     </a>
+                    </div>
                 </div>
                 @endif
 
                 <!-- 5. الحسابات والمالية -->
                 @if(Auth::user()->isOwner() || Auth::user()->isGM() || Auth::user()->isFinance())
-                <div class="space-y-1">
-                    <div class="flex items-center justify-between px-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">
-                        <span>المالية والحسابات والقيود</span>
-                        <i class="fa-solid fa-scale-balanced text-teal-500"></i>
-                    </div>
+                <div class="border border-slate-100 rounded-2xl bg-slate-50/40 overflow-hidden">
+                    <button type="button" onclick="toggleNavGroup('nav_finance')" class="w-full flex items-center justify-between px-3 py-2.5 text-xs font-extrabold text-slate-700 hover:bg-slate-100/80 transition cursor-pointer">
+                        <span class="flex items-center gap-2">
+                            <i class="fa-solid fa-scale-balanced text-teal-600"></i>
+                            <span>المالية والحسابات والقيود</span>
+                        </span>
+                        <i id="icon_nav_finance" class="fa-solid fa-chevron-down text-[10px] text-slate-400 transition-transform duration-200 {{ $finOpen ? 'rotate-180' : '' }}"></i>
+                    </button>
+                    <div id="nav_finance" class="px-2 pb-2 space-y-1 {{ $finOpen ? '' : 'hidden' }}">
                     <a href="{{ route('finance.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition {{ request()->routeIs('finance.index') ? 'bg-teal-50 text-teal-700 font-bold' : 'text-slate-600 hover:bg-slate-50' }}">
                         <i class="fa-solid fa-chart-line text-teal-600"></i>
                         <span>لوحة الحسابات والسيولة</span>
@@ -436,30 +519,40 @@
                         </span>
                         @endif
                     </a>
+                    </div>
                 </div>
                 @endif
 
                 <!-- 6. المصانع والخطوط المستقلة (مراكز ربح 14%) -->
                 @if(Auth::user()->isOwner() || Auth::user()->isGM() || Auth::user()->isOperations() || Auth::user()->isFinance())
-                <div class="space-y-1">
-                    <div class="flex items-center justify-between px-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">
-                        <span>المصانع والخطوط المستقلة (6)</span>
-                        <i class="fa-solid fa-microchip text-indigo-500"></i>
-                    </div>
+                <div class="border border-slate-100 rounded-2xl bg-slate-50/40 overflow-hidden">
+                    <button type="button" onclick="toggleNavGroup('nav_factories')" class="w-full flex items-center justify-between px-3 py-2.5 text-xs font-extrabold text-slate-700 hover:bg-slate-100/80 transition cursor-pointer">
+                        <span class="flex items-center gap-2">
+                            <i class="fa-solid fa-microchip text-indigo-600"></i>
+                            <span>المصانع والخطوط المستقلة (6)</span>
+                        </span>
+                        <i id="icon_nav_factories" class="fa-solid fa-chevron-down text-[10px] text-slate-400 transition-transform duration-200 {{ $facOpen ? 'rotate-180' : '' }}"></i>
+                    </button>
+                    <div id="nav_factories" class="px-2 pb-2 space-y-1 {{ $facOpen ? '' : 'hidden' }}">
                     <a href="{{ route('factories.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition {{ request()->routeIs('factories*') ? 'bg-indigo-50 text-indigo-700 font-bold' : 'text-slate-600 hover:bg-slate-50' }}">
                         <i class="fa-solid fa-chart-pie text-indigo-600"></i>
                         <span>مراكز ربحية المصانع والـ 14%</span>
                     </a>
+                    </div>
                 </div>
                 @endif
 
                 <!-- 7. الصيانة والمعدات -->
                 @if(Auth::user()->isOwner() || Auth::user()->isGM() || Auth::user()->isMaintenance())
-                <div class="space-y-1">
-                    <div class="flex items-center justify-between px-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">
-                        <span>الصيانة الهندسية</span>
-                        <i class="fa-solid fa-screwdriver-wrench text-orange-500"></i>
-                    </div>
+                <div class="border border-slate-100 rounded-2xl bg-slate-50/40 overflow-hidden">
+                    <button type="button" onclick="toggleNavGroup('nav_maintenance')" class="w-full flex items-center justify-between px-3 py-2.5 text-xs font-extrabold text-slate-700 hover:bg-slate-100/80 transition cursor-pointer">
+                        <span class="flex items-center gap-2">
+                            <i class="fa-solid fa-screwdriver-wrench text-orange-600"></i>
+                            <span>الصيانة الهندسية</span>
+                        </span>
+                        <i id="icon_nav_maintenance" class="fa-solid fa-chevron-down text-[10px] text-slate-400 transition-transform duration-200 {{ $maintOpen ? 'rotate-180' : '' }}"></i>
+                    </button>
+                    <div id="nav_maintenance" class="px-2 pb-2 space-y-1 {{ $maintOpen ? '' : 'hidden' }}">
                     <a href="{{ route('maintenance.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition {{ request()->routeIs('maintenance*') ? 'bg-orange-50 text-orange-700 font-bold' : 'text-slate-600 hover:bg-slate-50' }}">
                         <i class="fa-solid fa-oil-can text-orange-600"></i>
                         <span>ماكينات الخطوط وجاهزيتها</span>
@@ -470,16 +563,21 @@
                         <span>متابعة إنتاجية مكن الجوانتي</span>
                     </a>
                     @endif
+                    </div>
                 </div>
                 @endif
 
                 <!-- 8. الإدارة العليا والمستخدمين -->
                 @if(Auth::user()->isOwner() || Auth::user()->isGM())
-                <div class="space-y-1 pt-2 border-t border-slate-100">
-                    <div class="flex items-center justify-between px-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">
-                        <span>الإدارة العليا والتكليفات</span>
-                        <i class="fa-solid fa-crown text-amber-500"></i>
-                    </div>
+                <div class="border border-amber-200/70 rounded-2xl bg-amber-50/30 overflow-hidden">
+                    <button type="button" onclick="toggleNavGroup('nav_admin')" class="w-full flex items-center justify-between px-3 py-2.5 text-xs font-extrabold text-slate-800 hover:bg-amber-100/50 transition cursor-pointer">
+                        <span class="flex items-center gap-2">
+                            <i class="fa-solid fa-crown text-amber-500"></i>
+                            <span>الإدارة العليا والتكليفات</span>
+                        </span>
+                        <i id="icon_nav_admin" class="fa-solid fa-chevron-down text-[10px] text-slate-400 transition-transform duration-200 {{ $adminOpen ? 'rotate-180' : '' }}"></i>
+                    </button>
+                    <div id="nav_admin" class="px-2 pb-2 space-y-1 {{ $adminOpen ? '' : 'hidden' }}">
                     <a href="{{ route('tasks.index') }}" class="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition {{ request()->routeIs('tasks*') ? 'bg-purple-50 text-purple-700 font-bold' : 'text-slate-600 hover:bg-slate-50' }}">
                         <i class="fa-solid fa-list-check text-purple-600"></i>
                         <span>المهام والتكليفات الإضافية</span>
@@ -488,6 +586,7 @@
                         <i class="fa-solid fa-user-shield text-slate-700"></i>
                         <span>إدارة المديرين والموظفين</span>
                     </a>
+                    </div>
                 </div>
                 @endif
 
@@ -601,11 +700,23 @@
         }
 
         setupDropdown('userProfileDropdown', 'userProfileBtn', 'userProfileMenu');
-        setupDropdown('fastSwitcherDropdown', 'fastSwitcherBtn', 'fastSwitcherMenu');
+        setupDropdown('execNotifDropdown', 'execNotifBtn', 'execNotifMenu');
+
+        // Sidebar Accordion Toggle
+        function toggleNavGroup(groupId) {
+            const group = document.getElementById(groupId);
+            const icon = document.getElementById('icon_' + groupId);
+            if (!group) return;
+            const isHidden = group.classList.contains('hidden');
+            group.classList.toggle('hidden', !isHidden);
+            if (icon) {
+                icon.classList.toggle('rotate-180', isHidden);
+            }
+        }
 
         // Click outside closes all dropdowns
         document.addEventListener('click', (e) => {
-            if (!e.target.closest('#userProfileDropdown') && !e.target.closest('#fastSwitcherDropdown')) {
+            if (!e.target.closest('#userProfileDropdown') && !e.target.closest('#execNotifDropdown')) {
                 document.querySelectorAll('.dropdown-menu-custom').forEach(m => m.classList.add('hidden'));
             }
         });

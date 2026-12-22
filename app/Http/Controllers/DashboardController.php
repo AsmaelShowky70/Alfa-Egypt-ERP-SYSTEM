@@ -14,6 +14,7 @@ use App\Models\ProductionOrder;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseRequisition;
 use App\Models\RawMaterial;
+use App\Models\ReceivingInspection;
 use App\Models\SalesOrder;
 use App\Models\StockMovement;
 use App\Models\Supplier;
@@ -88,6 +89,21 @@ class DashboardController extends Controller
                 ->take(5)
                 ->get();
 
+            // Company-wide 5-stage live pipeline & daily department status
+            $pipelineStats = [
+                'salesOrdersTotal' => SalesOrder::count(),
+                'salesPendingOps' => $pendingOperationsCount,
+                'activeWorkOrders' => ProductionOrder::whereIn('status', ['ready', 'in_progress'])->count(),
+                'pendingMaterialReqs' => MaterialRequisition::where('status', 'requested')->count(),
+                'pendingPurchaseReqs' => $pendingPurchasingRequisitionsCount,
+                'activePurchaseOrders' => PurchaseOrder::whereNotIn('status', ['received_in_warehouse', 'cancelled'])->count(),
+                'todayHourlyCount' => HourlyMachineReport::whereDate('report_date', $today)->count(),
+                'todayChecksCount' => DailyInventoryCheck::whereDate('check_date', $today)->count(),
+                'todayInspectionsCount' => ReceivingInspection::whereDate('inspection_date', $today)->count(),
+                'todaySalesCount' => SalesOrder::whereDate('created_at', $today)->count(),
+                'todayFinanceCount' => FinancialTransaction::whereDate('created_at', $today)->count(),
+            ];
+
             $data = array_merge($data, compact(
                 'totalSalesRevenue',
                 'totalExpenses',
@@ -97,7 +113,8 @@ class DashboardController extends Controller
                 'recentOrders',
                 'hourlyReportsToday',
                 'factoryPerformance',
-                'lossOrders'
+                'lossOrders',
+                'pipelineStats'
             ));
 
             return view('dashboard.executive', $data);

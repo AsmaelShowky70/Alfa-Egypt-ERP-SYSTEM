@@ -85,6 +85,115 @@
         </div>
     </div>
 
+    <!-- Bird's-Eye Company Pipeline & Daily Department Deliverables -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+        <!-- 1. Live 5-Stage Company Flow -->
+        <div class="xl:col-span-5 bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-sm space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                    <h2 class="text-base font-black text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-diagram-project text-red-600"></i>
+                        <span>دورة العمل الحية بالشركة الآن</span>
+                    </h2>
+                    <p class="text-[11px] text-slate-500">تتبع تدفق الشغل من المبيعات حتى المالية لحظياً</p>
+                </div>
+            </div>
+
+            <div class="space-y-2.5 text-xs">
+                <a href="{{ route('sales.orders') }}" class="flex items-center justify-between p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200/70 hover:bg-emerald-50 transition">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-7 h-7 rounded-xl bg-emerald-600 text-white font-black flex items-center justify-center">1</span>
+                        <div>
+                            <div class="font-black text-slate-900">المبيعات والطلبيات</div>
+                            <div class="text-[10px] text-slate-500">بانتظار جدولة التشغيل: <b>{{ $pipelineStats['salesPendingOps'] ?? 0 }}</b></div>
+                        </div>
+                    </div>
+                    <span class="font-mono font-black text-emerald-800">{{ $pipelineStats['salesOrdersTotal'] ?? 0 }} طلب</span>
+                </a>
+
+                <a href="{{ route('operations.workOrders') }}" class="flex items-center justify-between p-3 rounded-2xl bg-blue-50/70 border border-blue-200/70 hover:bg-blue-50 transition">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-7 h-7 rounded-xl bg-blue-600 text-white font-black flex items-center justify-center">2</span>
+                        <div>
+                            <div class="font-black text-slate-900">التشغيل وأوامر الشغل</div>
+                            <div class="text-[10px] text-slate-500">تقارير ساعات اليوم: <b>{{ $pipelineStats['todayHourlyCount'] ?? 0 }}</b></div>
+                        </div>
+                    </div>
+                    <span class="font-mono font-black text-blue-800">{{ $pipelineStats['activeWorkOrders'] ?? 0 }} أمر نشط</span>
+                </a>
+
+                <a href="{{ route('warehouse.materialRequisitions') }}" class="flex items-center justify-between p-3 rounded-2xl bg-amber-50/70 border border-amber-200/70 hover:bg-amber-50 transition">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-7 h-7 rounded-xl bg-amber-600 text-white font-black flex items-center justify-center">3</span>
+                        <div>
+                            <div class="font-black text-slate-900">المخازن المركزية</div>
+                            <div class="text-[10px] text-slate-500">جرد اليوم: <b>{{ $pipelineStats['todayChecksCount'] ?? 0 }}</b> | فحص استلام: <b>{{ $pipelineStats['todayInspectionsCount'] ?? 0 }}</b></div>
+                        </div>
+                    </div>
+                    <span class="font-mono font-black text-amber-800">{{ $pipelineStats['pendingMaterialReqs'] ?? 0 }} طلب صرف</span>
+                </a>
+
+                <a href="{{ route('purchasing.orders') }}" class="flex items-center justify-between p-3 rounded-2xl bg-purple-50/70 border border-purple-200/70 hover:bg-purple-50 transition">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-7 h-7 rounded-xl bg-purple-600 text-white font-black flex items-center justify-center">4</span>
+                        <div>
+                            <div class="font-black text-slate-900">المشتريات والتوريد (+14%)</div>
+                            <div class="text-[10px] text-slate-500">طلبات نواقص معلقة: <b>{{ $pipelineStats['pendingPurchaseReqs'] ?? 0 }}</b></div>
+                        </div>
+                    </div>
+                    <span class="font-mono font-black text-purple-800">{{ $pipelineStats['activePurchaseOrders'] ?? 0 }} أمر مفتوح</span>
+                </a>
+
+                <a href="{{ route('finance.index') }}" class="flex items-center justify-between p-3 rounded-2xl bg-teal-50/70 border border-teal-200/70 hover:bg-teal-50 transition">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-7 h-7 rounded-xl bg-teal-600 text-white font-black flex items-center justify-center">5</span>
+                        <div>
+                            <div class="font-black text-slate-900">المالية والحسابات</div>
+                            <div class="text-[10px] text-slate-500">حركات مالية مسجلة اليوم</div>
+                        </div>
+                    </div>
+                    <span class="font-mono font-black text-teal-800">{{ $pipelineStats['todayFinanceCount'] ?? 0 }} حركة</span>
+                </a>
+            </div>
+        </div>
+
+        <!-- 2. Daily Department Deliverables Board (إشعارات تسليم شغل اليوم لكل قسم) -->
+        <div class="xl:col-span-7 bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-sm space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div>
+                    <h2 class="text-base font-black text-slate-900 flex items-center gap-2">
+                        <i class="fa-solid fa-bell text-amber-500"></i>
+                        <span>موقف تسليم المهام والتقارير اليومية للأقسام</span>
+                    </h2>
+                    <p class="text-[11px] text-slate-500">إشعار فوري بما تم تسليمه اليوم وما لم يُسلم بعد في كل إدارة ({{ date('Y-m-d') }})</p>
+                </div>
+                <div class="flex items-center gap-2 text-xs font-bold">
+                    <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">تم التسليم: {{ $execDeliveredCount ?? 0 }}</span>
+                    <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">لم يُسلم: {{ $execPendingCount ?? 0 }}</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                @foreach($execNotifications ?? [] as $notif)
+                    <a href="{{ $notif['route'] }}" class="p-3.5 rounded-2xl border transition flex items-start gap-3 {{ $notif['delivered'] ? 'bg-emerald-50/40 border-emerald-200 hover:bg-emerald-50' : 'bg-amber-50/50 border-amber-200 hover:bg-amber-50' }}">
+                        <div class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 {{ $notif['delivered'] ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-white' }}">
+                            <i class="fa-solid {{ $notif['icon'] }}"></i>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center justify-between gap-1.5">
+                                <span class="font-black text-slate-900 truncate">{{ $notif['dept'] }}</span>
+                                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full flex-shrink-0 {{ $notif['delivered'] ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700' }}">
+                                    {{ $notif['delivered'] ? 'تم التسليم ✓' : 'لم يُسلم ⚠️' }}
+                                </span>
+                            </div>
+                            <p class="text-[11px] text-slate-600 mt-1 leading-snug">{{ $notif['title'] }}</p>
+                        </div>
+                    </a>
+                @endforeach
+            </div>
+        </div>
+    </div>
+
     <!-- Factory Independence & Profit Centers Grid (المصانع الـ 6 كمراكز أرباح مستقلة) -->
     <div class="space-y-4">
         <div class="flex items-center justify-between">
