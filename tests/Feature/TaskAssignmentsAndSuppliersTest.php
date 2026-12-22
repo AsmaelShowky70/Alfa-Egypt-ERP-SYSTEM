@@ -2,12 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Models\BillOfMaterial;
 use App\Models\Customer;
 use App\Models\DepartmentDailyReport;
+use App\Models\Factory;
 use App\Models\Machine;
 use App\Models\Product;
 use App\Models\ProductionOrder;
 use App\Models\RawMaterial;
+use App\Models\SalesOrder;
+use App\Models\SalesOrderItem;
 use App\Models\Supplier;
 use App\Models\TaskAssignment;
 use App\Models\User;
@@ -425,6 +429,70 @@ class TaskAssignmentsAndSuppliersTest extends TestCase
             'type' => 'receipt_factory_internal',
             'reference_type' => 'factory',
             'reference_id' => $machine->factory_id,
+        ]);
+    }
+
+    public function test_scheduling_order_with_shortage_creates_warehouse_requisition_and_purchasing_shortage_pr(): void
+    {
+        $ops = User::where('role', 'operations')->first();
+        $customer = Customer::first();
+        $factory = Factory::first();
+        $rm = RawMaterial::where('category', '!=', 'spare_part')->first();
+        $rm->update(['current_stock' => 100]);
+
+        $product = Product::first();
+        $product->boms()->delete();
+        BillOfMaterial::create([
+            'product_id' => $product->id,
+            'raw_material_id' => $rm->id,
+            'quantity_per_unit' => 1,
+            'waste_percentage' => 0,
+            'unit_cost_snapshot' => $rm->unit_cost,
+            'total_cost_per_unit' => $rm->unit_cost,
+        ]);
+
+        $order = SalesOrder::create([
+            'order_number' => 'SO-SHORTAGE-01',
+            'customer_id' => $customer->id,
+            'sales_rep_id' => $this->sales->id,
+            'product_id' => $product->id,
+            'quantity' => 500,
+            'unit_price' => 5.0,
+            'total_amount' => 2500,
+            'order_date' => now()->toDateString(),
+            'status' => 'pending_operations',
+        ]);
+        SalesOrderItem::create([
+            'sales_order_id' => $order->id,
+            'product_id' => $product->id,
+            'quantity' => 500,
+            'unit_price' => 5.0,
+            'unit_cost' => $rm->unit_cost,
+            'subtotal' => 2500,
+            'total_cost' => 500 * (float) $rm->unit_cost,
+        ]);
+
+        $this->actingAs($ops)->post(route('operations.schedule', $order->id), [
+            'operations_lead_time_days' => 3,
+            'factory_id' => $factory->id,
+            'has_missing_materials' => '1',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('material_requisition_items', [
+            'raw_material_id' => $rm->id,
+            'quantity_requested' => 500,
+            'quantity_missing' => 400,
+        ]);
+
+        $this->assertDatabaseHas('purchase_requisitions', [
+            'sales_order_id' => $order->id,
+            'status' => 'pending_procurement',
+        ]);
+
+        $this->assertDatabaseHas('purchase_requisition_items', [
+            'raw_material_id' => $rm->id,
+            'needed_quantity' => 400,
+            'current_stock_at_request' => 100,
         ]);
     }
 }

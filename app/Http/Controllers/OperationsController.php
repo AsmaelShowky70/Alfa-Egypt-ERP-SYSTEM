@@ -102,6 +102,7 @@ class OperationsController extends Controller
                             $allMissingItems[$bom->raw_material_id] = [
                                 'raw_material_id' => $bom->raw_material_id,
                                 'missing' => 0,
+                                'current_stock' => $currentStock,
                                 'unit_cost' => $rm ? (float) $rm->unit_cost : 0,
                             ];
                         }
@@ -179,9 +180,12 @@ class OperationsController extends Controller
                 $p = Product::with('boms.rawMaterial')->find($item->product_id);
                 if ($p) {
                     foreach ($p->boms as $b) {
+                        $needed = (float) ($item->quantity ?? 1000) * (float) $b->quantity_per_unit;
+                        $avail = (float) ($b->rawMaterial->current_stock ?? 0);
                         $allMissingItems[$b->raw_material_id] = [
                             'raw_material_id' => $b->raw_material_id,
-                            'missing' => (float) ($item->quantity ?? 1000) * (float) $b->quantity_per_unit,
+                            'missing' => max(1, $needed - $avail),
+                            'current_stock' => $avail,
                             'unit_cost' => (float) ($b->rawMaterial->unit_cost ?? 0),
                         ];
                     }
@@ -193,23 +197,23 @@ class OperationsController extends Controller
         if ($hasMissingOverall) {
             $prNumber = 'PR-'.date('Y').'-'.str_pad((PurchaseRequisition::count() + 1), 3, '0', STR_PAD_LEFT);
             $pr = PurchaseRequisition::create([
-                'requisition_number' => $prNumber,
+                'pr_number' => $prNumber,
                 'sales_order_id' => $order->id,
-                'material_requisition_id' => $firstWorkOrder ? MaterialRequisition::where('production_order_id', $firstWorkOrder->id)->first()?->id : null,
-                'factory_id' => $factory->id,
+                'production_order_id' => $firstWorkOrder?->id,
                 'warehouse_manager_id' => Auth::id(),
                 'status' => 'pending_procurement',
-                'required_date' => $targetEndDate,
-                'notes' => 'طلب شراء آلي تم توليده لوجود عجز خامات في أوامر تشغيل الطلبية '.$order->order_number,
+                'estimated_arrival_date' => $targetEndDate,
+                'urgency' => 'urgent',
+                'reason' => 'طلب شراء آلي تم توليده لوجود عجز خامات في أوامر تشغيل الطلبية '.$order->order_number,
             ]);
 
             foreach ($allMissingItems as $mItem) {
                 PurchaseRequisitionItem::create([
                     'purchase_requisition_id' => $pr->id,
                     'raw_material_id' => $mItem['raw_material_id'],
-                    'quantity' => $mItem['missing'],
-                    'unit_price_estimated' => $mItem['unit_cost'],
-                    'total_price_estimated' => $mItem['missing'] * $mItem['unit_cost'],
+                    'needed_quantity' => $mItem['missing'],
+                    'current_stock_at_request' => $mItem['current_stock'] ?? 0,
+                    'estimated_unit_price' => $mItem['unit_cost'],
                     'notes' => 'عجز خامات مطلوب توفيره للإنتاج',
                 ]);
             }
