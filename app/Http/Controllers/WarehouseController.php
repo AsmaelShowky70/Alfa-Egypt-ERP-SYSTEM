@@ -781,6 +781,18 @@ class WarehouseController extends Controller
             return back()->with('info', 'لا توجد خامات ناقصة في هذا الطلب.');
         }
 
+        $salesOrderId = $materialRequisition->productionOrder?->sales_order_id;
+        $existingPr = PurchaseRequisition::where(function ($q) use ($materialRequisition, $salesOrderId) {
+            $q->where('production_order_id', $materialRequisition->production_order_id);
+            if ($salesOrderId) {
+                $q->orWhere('sales_order_id', $salesOrderId);
+            }
+        })->whereNotIn('status', ['cancelled', 'rejected'])->first();
+
+        if ($existingPr) {
+            return back()->with('info', 'طلب الشراء بالنواقص رقم '.$existingPr->pr_number.' مُرسل بالفعل لقسم المشتريات وتم منع تكراره.');
+        }
+
         $prNumber = 'PR-'.date('Y').'-'.str_pad((PurchaseRequisition::count() + 1), 3, '0', STR_PAD_LEFT);
 
         $pr = PurchaseRequisition::create([

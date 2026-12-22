@@ -7,8 +7,10 @@ use App\Models\Customer;
 use App\Models\DepartmentDailyReport;
 use App\Models\Factory;
 use App\Models\Machine;
+use App\Models\MaterialRequisition;
 use App\Models\Product;
 use App\Models\ProductionOrder;
+use App\Models\PurchaseRequisition;
 use App\Models\RawMaterial;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderItem;
@@ -494,5 +496,11 @@ class TaskAssignmentsAndSuppliersTest extends TestCase
             'needed_quantity' => 400,
             'current_stock_at_request' => 100,
         ]);
+
+        // Warehouse forwarding missing items for the same order must NOT create a duplicate PR
+        $warehouse = User::where('role', 'warehouse')->first();
+        $mr = MaterialRequisition::latest('id')->first();
+        $this->actingAs($warehouse)->post(route('warehouse.materialRequisitions.purchaseMissing', $mr->id))->assertRedirect();
+        $this->assertEquals(1, PurchaseRequisition::where('sales_order_id', $order->id)->count());
     }
 }
