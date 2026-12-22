@@ -245,6 +245,7 @@ class SalesController extends Controller
                 'id' => $p->id,
                 'name' => $p->name,
                 'code' => $p->code,
+                'image_url' => $p->image_url,
                 'customer_id' => $p->customer_id,
                 'cost_price' => (float) $p->cost_price,
                 'selling_price' => (float) $p->selling_price,
@@ -252,6 +253,7 @@ class SalesController extends Controller
                 'category' => $p->category,
                 'boms' => $p->boms->map(fn ($b) => [
                     'name' => $b->rawMaterial->name ?? 'خامة',
+                    'image_url' => $b->rawMaterial?->image_url,
                     'qty' => (float) $b->quantity_per_unit,
                     'cost' => (float) $b->total_cost_per_unit,
                 ])->values(),

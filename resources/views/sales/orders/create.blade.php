@@ -264,12 +264,15 @@
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-                    <!-- Product Dropdown -->
+                    <!-- Product Dropdown + Thumbnail Preview -->
                     <div class="sm:col-span-5">
                         <label class="block text-[11px] font-bold text-slate-600 mb-1">المنتج (طقم الكوڤير أو الصنف) *</label>
-                        <select name="items[${index}][product_id]" required class="item-product-select w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:ring-1 focus:ring-brand-600 outline-none">
-                            ${buildProductOptions(productId, selectedCustId)}
-                        </select>
+                        <div class="flex items-center gap-2">
+                            <img src="" alt="صورة الصنف" class="item-product-thumb hidden w-10 h-10 rounded-xl object-cover border border-slate-200 bg-white shrink-0 shadow-xs">
+                            <select name="items[${index}][product_id]" required class="item-product-select w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:ring-1 focus:ring-brand-600 outline-none">
+                                ${buildProductOptions(productId, selectedCustId)}
+                            </select>
+                        </div>
                     </div>
 
                     <!-- Quantity -->
@@ -373,6 +376,18 @@
 
             const prodId = productSelect.value;
             const prod = productsData.find(p => p.id == prodId);
+            const productThumb = card.querySelector('.item-product-thumb');
+
+            if (productThumb) {
+                if (prod && prod.image_url) {
+                    productThumb.src = prod.image_url;
+                    productThumb.alt = prod.name;
+                    productThumb.classList.remove('hidden');
+                } else {
+                    productThumb.classList.add('hidden');
+                    productThumb.src = '';
+                }
+            }
 
             const qty = parseFloat(qtyInput.value) || 0;
             const price = parseFloat(priceInput.value) || 0;
@@ -387,7 +402,10 @@
 
             if (prod && prod.boms && prod.boms.length > 0) {
                 bomPreview.classList.remove('hidden');
-                bomTags.innerHTML = prod.boms.map(b => `<span class="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700">${b.name}</span>`).join('');
+                bomTags.innerHTML = prod.boms.map(b => {
+                    const thumb = b.image_url ? `<img src="${b.image_url}" alt="${b.name}" class="w-4 h-4 rounded object-cover border border-slate-200 shrink-0">` : '';
+                    return `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-slate-700">${thumb}<span>${b.name}</span></span>`;
+                }).join('');
             } else {
                 bomPreview.classList.add('hidden');
             }

@@ -52,12 +52,15 @@
             @forelse($customer->products as $prod)
                 <div class="bg-white rounded-2xl p-5 border border-slate-200/90 shadow-sm space-y-4 flex flex-col justify-between">
                     <div class="space-y-3">
-                        <div class="flex items-start justify-between">
-                            <div>
-                                <span class="font-mono text-[11px] font-bold text-slate-400">{{ $prod->code }}</span>
-                                <h3 class="font-extrabold text-sm text-slate-900">{{ $prod->name }}</h3>
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <img src="{{ $prod->image_url }}" alt="{{ $prod->name }}" class="w-11 h-11 rounded-xl object-cover border border-slate-200 bg-slate-50 shrink-0">
+                                <div class="min-w-0">
+                                    <span class="font-mono text-[11px] font-bold text-slate-400">{{ $prod->code }}</span>
+                                    <h3 class="font-extrabold text-sm text-slate-900 truncate">{{ $prod->name }}</h3>
+                                </div>
                             </div>
-                            <span class="text-xs font-bold px-2 py-0.5 rounded-full {{ $prod->has_negative_margin ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800' }}">
+                            <span class="text-xs font-bold px-2 py-0.5 rounded-full shrink-0 {{ $prod->has_negative_margin ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800' }}">
                                 {{ $prod->has_negative_margin ? 'خسارة' : 'هامش: ' . $prod->margin_percentage . '%' }}
                             </span>
                         </div>
@@ -66,9 +69,14 @@
                         <div class="bg-slate-50 p-3 rounded-xl border border-slate-100 text-xs space-y-1.5">
                             <span class="text-[10px] font-bold text-slate-400 block mb-1">المكونات والخامات في الطقم (BOM):</span>
                             @foreach($prod->boms as $bom)
-                                <div class="flex items-center justify-between py-0.5 border-b border-slate-200/50 last:border-0">
-                                    <span class="text-slate-700 font-medium">{{ $bom->rawMaterial->name ?? 'مكون' }}</span>
-                                    <span class="text-slate-500 font-mono font-bold">{{ number_format($bom->unit_cost_snapshot, 2) }} ج.م</span>
+                                <div class="flex items-center justify-between gap-2 py-1 border-b border-slate-200/50 last:border-0">
+                                    <div class="flex items-center gap-2 min-w-0">
+                                        @if($bom->rawMaterial)
+                                            <img src="{{ $bom->rawMaterial->image_url }}" alt="{{ $bom->rawMaterial->name }}" class="w-6 h-6 rounded-lg object-cover border border-slate-200 bg-white shrink-0">
+                                        @endif
+                                        <span class="text-slate-700 font-medium truncate">{{ $bom->rawMaterial->name ?? 'مكون' }}</span>
+                                    </div>
+                                    <span class="text-slate-500 font-mono font-bold shrink-0">{{ number_format($bom->unit_cost_snapshot, 2) }} ج.م</span>
                                 </div>
                             @endforeach
                         </div>
@@ -132,27 +140,47 @@
                     </div>
                 </div>
 
-                <!-- Select Ingredients with real-time costs -->
+                <!-- Select Ingredients with real-time costs & photos -->
                 <div class="border border-slate-200 rounded-2xl p-4 bg-slate-50/60 space-y-3">
-                    <span class="text-xs font-extrabold text-slate-800 block">حدد الخامات والمكونات المكونة لهذا الكوڤير (تجميع المقادير والتكلفة):</span>
-                    <div class="space-y-2 max-h-56 overflow-y-auto pr-1">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <span class="text-xs font-extrabold text-slate-800 block">حدد الخامات والمكونات المكونة لهذا الكوڤير (تجميع المقادير والتكلفة):</span>
+                        <div class="relative w-full sm:w-56">
+                            <i class="fa-solid fa-magnifying-glass text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 text-[11px]"></i>
+                            <input type="text" id="bomMaterialSearch" oninput="filterBomMaterials(this.value)" placeholder="بحث سريع في الخامات..." class="w-full pr-8 pl-3 py-1.5 bg-white border border-slate-200 rounded-xl text-[11px] font-bold text-slate-700 focus:ring-1 focus:ring-brand-600 outline-none">
+                        </div>
+                    </div>
+                    <div id="bomMaterialsList" class="space-y-2 max-h-64 overflow-y-auto pr-1">
                         @foreach($rawMaterials as $idx => $rm)
-                            <div class="flex items-center justify-between p-2 rounded-xl bg-white border border-slate-200/80 text-xs">
-                                <label class="flex items-center gap-2 cursor-pointer font-bold text-slate-800">
-                                    <input type="checkbox" name="materials[{{ $idx }}][id]" value="{{ $rm->id }}" class="rounded text-brand-600">
-                                    <span>{{ $rm->name }}</span>
+                            <div class="bom-material-row flex items-center justify-between gap-3 p-2.5 rounded-xl bg-white border border-slate-200/80 hover:border-brand-300 transition text-xs" data-name="{{ mb_strtolower($rm->name . ' ' . $rm->code) }}">
+                                <label class="flex items-center gap-3 cursor-pointer font-bold text-slate-800 min-w-0 flex-1">
+                                    <input type="checkbox" name="materials[{{ $idx }}][id]" value="{{ $rm->id }}" class="rounded text-brand-600 shrink-0">
+                                    <img src="{{ $rm->image_url }}" alt="{{ $rm->name }}" class="w-11 h-11 rounded-xl object-cover border border-slate-200 bg-slate-50 shrink-0 shadow-xs">
+                                    <div class="min-w-0">
+                                        <span class="block truncate font-extrabold text-slate-900">{{ $rm->name }}</span>
+                                        <span class="text-[10px] font-normal text-slate-400 font-mono">{{ $rm->code }} • {{ $rm->unit ?? 'وحدة' }}</span>
+                                    </div>
                                 </label>
-                                <div class="flex items-center gap-3">
+                                <div class="flex items-center gap-3 shrink-0">
                                     <span class="text-slate-500 text-[11px]">التكلفة: <b class="text-slate-800">{{ number_format($rm->unit_cost, 2) }} ج.م</b></span>
                                     <div class="flex items-center gap-1">
                                         <span class="text-[10px] text-slate-400">الكمية:</span>
-                                        <input type="number" name="materials[{{ $idx }}][qty]" value="1" min="0.1" step="0.1" class="w-14 px-2 py-0.5 border border-slate-200 rounded text-center text-xs font-bold">
+                                        <input type="number" name="materials[{{ $idx }}][qty]" value="1" min="0.1" step="0.1" class="w-14 px-2 py-1 border border-slate-200 rounded-lg text-center text-xs font-bold">
                                     </div>
                                 </div>
                             </div>
                         @endforeach
                     </div>
                 </div>
+
+                <script>
+                    function filterBomMaterials(q) {
+                        const term = (q || '').trim().toLowerCase();
+                        document.querySelectorAll('#bomMaterialsList .bom-material-row').forEach(function (row) {
+                            const name = row.getAttribute('data-name') || '';
+                            row.style.display = (!term || name.includes(term)) ? '' : 'none';
+                        });
+                    }
+                </script>
 
                 <div class="flex justify-end gap-3 pt-2">
                     <button type="button" onclick="document.getElementById('customProductModal').classList.add('hidden')" class="px-4 py-2 border border-slate-200 text-slate-600 font-bold text-xs rounded-xl">إلغاء</button>
