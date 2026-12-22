@@ -323,4 +323,36 @@ class TaskAssignmentsAndSuppliersTest extends TestCase
 
         @unlink(public_path($updatedLogo));
     }
+
+    public function test_sales_can_edit_customer_custom_product_bom(): void
+    {
+        $customer = Customer::first();
+        $materials = RawMaterial::where('category', '!=', 'spare_part')->take(2)->get();
+        $this->assertNotNull($customer);
+        $this->assertCount(2, $materials);
+
+        $product = Product::where('customer_id', $customer->id)->first() ?? Product::first();
+        $product->update(['customer_id' => $customer->id]);
+
+        $response = $this->actingAs($this->sales)->put(
+            route('sales.customers.custom_product.update', [$customer->id, $product->id]),
+            [
+                'name' => $product->name,
+                'code' => $product->code,
+                'category' => 'couvert',
+                'selling_price' => 5.50,
+                'materials' => [
+                    ['id' => $materials[0]->id, 'qty' => 2],
+                    ['id' => $materials[1]->id, 'qty' => 1],
+                ],
+            ]
+        );
+
+        $response->assertRedirect();
+        $product->refresh();
+        $expectedCost = round(((float) $materials[0]->unit_cost * 2) + (float) $materials[1]->unit_cost, 4);
+        $this->assertEqualsWithDelta($expectedCost, (float) $product->cost_price, 0.01);
+        $this->assertEquals(5.50, (float) $product->selling_price);
+        $this->assertCount(2, $product->boms);
+    }
 }

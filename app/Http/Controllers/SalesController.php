@@ -179,6 +179,12 @@ class SalesController extends Controller
     // ================= CUSTOM PRODUCTS & BOM =================
     public function storeCustomProduct(Request $request, Customer $customer): RedirectResponse
     {
+        $filteredMaterials = collect($request->input('materials', []))
+            ->filter(fn ($mat) => ! empty($mat['id']))
+            ->values()
+            ->all();
+        $request->merge(['materials' => $filteredMaterials]);
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'code' => 'required|string|max:50|unique:products,code',
@@ -190,13 +196,6 @@ class SalesController extends Controller
             'materials.*.qty' => 'required|numeric|min:0.01',
         ]);
 
-        // Calculate cost from chosen materials
-        $totalCost = 0;
-        foreach ($validated['materials'] as $mat) {
-            $rm = RawMaterial::find($mat['id']);
-            $totalCost += ($rm->unit_cost * (float) $mat['qty']);
-        }
-
         $product = Product::create([
             'code' => $validated['code'],
             'name' => $validated['name'],
@@ -204,26 +203,83 @@ class SalesController extends Controller
             'type' => 'finished_good',
             'unit' => 'قطعة',
             'customer_id' => $customer->id,
-            'cost_price' => $totalCost,
+            'cost_price' => 0,
             'selling_price' => $validated['selling_price'],
-            'min_selling_price' => round($totalCost * 1.14, 2),
-            'description' => $validated['description'],
+            'min_selling_price' => 0,
+            'description' => $validated['description'] ?? null,
             'status' => true,
         ]);
 
-        foreach ($validated['materials'] as $mat) {
-            $rm = RawMaterial::find($mat['id']);
+        $totalCost = $this->syncProductBoms($product, $validated['materials']);
+        $product->update([
+            'cost_price' => $totalCost,
+            'min_selling_price' => round($totalCost * 1.14, 2),
+        ]);
+
+        return back()->with('success', 'تم إنشاء تركيبة المنتج المخصص للعميل وتحديث تكلفته المباشرة بنجاح.');
+    }
+
+    public function updateCustomProduct(Request $request, Customer $customer, Product $product): RedirectResponse
+    {
+        abort_unless((int) $product->customer_id === (int) $customer->id, 404);
+
+        $filteredMaterials = collect($request->input('materials', []))
+            ->filter(fn ($mat) => ! empty($mat['id']))
+            ->values()
+            ->all();
+        $request->merge(['materials' => $filteredMaterials]);
+
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'code' => 'required|string|max:50|unique:products,code,'.$product->id,
+            'category' => 'required|string',
+            'selling_price' => 'required|numeric|min:0',
+            'description' => 'nullable|string',
+            'materials' => 'required|array|min:1',
+            'materials.*.id' => 'required|exists:raw_materials,id',
+            'materials.*.qty' => 'required|numeric|min:0.01',
+        ]);
+
+        $totalCost = $this->syncProductBoms($product, $validated['materials']);
+
+        $product->update([
+            'code' => $validated['code'],
+            'name' => $validated['name'],
+            'category' => $validated['category'],
+            'selling_price' => $validated['selling_price'],
+            'cost_price' => $totalCost,
+            'min_selling_price' => round($totalCost * 1.14, 2),
+            'description' => $validated['description'] ?? $product->description,
+        ]);
+
+        return back()->with('success', 'تم تحديث تركيبة الكوڤير والمكونات والتكلفة بنجاح.');
+    }
+
+    /**
+     * Replace a product's BOM items and return the recalculated unit cost.
+     */
+    private function syncProductBoms(Product $product, array $materials): float
+    {
+        $product->boms()->delete();
+        $totalCost = 0.0;
+
+        foreach ($materials as $mat) {
+            $rm = RawMaterial::findOrFail($mat['id']);
+            $qty = (float) $mat['qty'];
+            $lineCost = (float) $rm->unit_cost * $qty;
+            $totalCost += $lineCost;
+
             BillOfMaterial::create([
                 'product_id' => $product->id,
                 'raw_material_id' => $rm->id,
-                'quantity_per_unit' => $mat['qty'],
+                'quantity_per_unit' => $qty,
                 'waste_percentage' => 0,
                 'unit_cost_snapshot' => $rm->unit_cost,
-                'total_cost_per_unit' => $rm->unit_cost * (float) $mat['qty'],
+                'total_cost_per_unit' => $lineCost,
             ]);
         }
 
-        return back()->with('success', 'تم إنشاء تركيبة المنتج المخصص للعميل وتحديث تكلفته المباشرة بنجاح.');
+        return round($totalCost, 4);
     }
 
     // ================= SALES ORDERS =================

@@ -42,7 +42,7 @@
                 </h2>
                 <p class="text-xs text-slate-500">مكونات كل طقم كوڤير (معلقة، منديل، خلة، وايبس) والتكلفة المحسوبة وسعر البيع التعاقدي</p>
             </div>
-            <button onclick="document.getElementById('customProductModal').classList.toggle('hidden')" class="px-4 py-2 bg-emerald-50 hover:bg-emerald-100 text-brand-700 font-bold text-xs rounded-xl transition border border-emerald-200 flex items-center gap-1.5">
+            <button onclick="openCreateBomModal()" class="px-4 py-2 bg-emerald-50 hover:bg-emerald-100 text-brand-700 font-bold text-xs rounded-xl transition border border-emerald-200 flex items-center gap-1.5">
                 <i class="fa-solid fa-plus-circle"></i>
                 <span>إضافة تركيبة كوڤير مخصصة</span>
             </button>
@@ -68,29 +68,46 @@
                         <!-- BOM Ingredients List -->
                         <div class="bg-slate-50 p-3 rounded-xl border border-slate-100 text-xs space-y-1.5">
                             <span class="text-[10px] font-bold text-slate-400 block mb-1">المكونات والخامات في الطقم (BOM):</span>
-                            @foreach($prod->boms as $bom)
+                            @forelse($prod->boms as $bom)
                                 <div class="flex items-center justify-between gap-2 py-1 border-b border-slate-200/50 last:border-0">
                                     <div class="flex items-center gap-2 min-w-0">
                                         @if($bom->rawMaterial)
                                             <img src="{{ $bom->rawMaterial->image_url }}" alt="{{ $bom->rawMaterial->name }}" class="w-6 h-6 rounded-lg object-cover border border-slate-200 bg-white shrink-0">
                                         @endif
-                                        <span class="text-slate-700 font-medium truncate">{{ $bom->rawMaterial->name ?? 'مكون' }}</span>
+                                        <span class="text-slate-700 font-medium truncate">{{ $bom->rawMaterial->name ?? 'مكون' }} <span class="text-[10px] text-slate-400">({{ rtrim(rtrim(number_format($bom->quantity_per_unit, 2), '0'), '.') }})</span></span>
                                     </div>
-                                    <span class="text-slate-500 font-mono font-bold shrink-0">{{ number_format($bom->unit_cost_snapshot, 2) }} ج.م</span>
+                                    <span class="text-slate-500 font-mono font-bold shrink-0">{{ number_format($bom->total_cost_per_unit, 2) }} ج.م</span>
                                 </div>
-                            @endforeach
+                            @empty
+                                <div class="text-[11px] text-amber-700 font-bold py-1">لم تُحدّد مكونات BOM بعد — اضغط «تعديل التركيبة» لإضافتها.</div>
+                            @endforelse
                         </div>
                     </div>
 
-                    <div class="pt-3 border-t border-slate-100 grid grid-cols-2 gap-2 text-center text-xs">
-                        <div class="bg-slate-100/70 p-2 rounded-xl">
-                            <span class="text-[10px] text-slate-400 block font-medium">التكلفة المباشرة</span>
-                            <span class="font-black text-slate-800">{{ number_format($prod->cost_price, 2) }} ج.م</span>
+                    <div class="pt-3 border-t border-slate-100 space-y-2.5">
+                        <div class="grid grid-cols-2 gap-2 text-center text-xs">
+                            <div class="bg-slate-100/70 p-2 rounded-xl">
+                                <span class="text-[10px] text-slate-400 block font-medium">التكلفة المباشرة</span>
+                                <span class="font-black text-slate-800">{{ number_format($prod->cost_price, 2) }} ج.م</span>
+                            </div>
+                            <div class="bg-emerald-50 p-2 rounded-xl">
+                                <span class="text-[10px] text-emerald-700 block font-medium">سعر البيع التعاقدي</span>
+                                <span class="font-black text-emerald-900">{{ number_format($prod->selling_price, 2) }} ج.م</span>
+                            </div>
                         </div>
-                        <div class="bg-emerald-50 p-2 rounded-xl">
-                            <span class="text-[10px] text-emerald-700 block font-medium">سعر البيع التعاقدي</span>
-                            <span class="font-black text-emerald-900">{{ number_format($prod->selling_price, 2) }} ج.م</span>
-                        </div>
+                        <button type="button"
+                            onclick='openEditBomModal(@json([
+                                "id" => $prod->id,
+                                "name" => $prod->name,
+                                "code" => $prod->code,
+                                "category" => $prod->category,
+                                "selling_price" => (float) $prod->selling_price,
+                                "boms" => $prod->boms->map(fn ($b) => ["raw_material_id" => $b->raw_material_id, "qty" => (float) $b->quantity_per_unit])->values(),
+                            ]))'
+                            class="w-full py-2 bg-slate-100 hover:bg-brand-50 text-slate-700 hover:text-brand-700 border border-slate-200 hover:border-brand-200 rounded-xl text-xs font-extrabold transition flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                            <span>تعديل التركيبة والمكونات</span>
+                        </button>
                     </div>
                 </div>
             @empty
@@ -101,33 +118,34 @@
         </div>
     </div>
 
-    <!-- Modal to Add Custom Product (BOM Builder) -->
+    <!-- Modal to Add / Edit Custom Product (BOM Builder) -->
     <div id="customProductModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
         <div class="bg-white rounded-3xl shadow-2xl max-w-2xl w-full p-6 sm:p-8 max-h-[90vh] overflow-y-auto space-y-6">
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                 <h3 class="text-lg font-black text-slate-900 flex items-center gap-2">
                     <i class="fa-solid fa-layer-group text-brand-600"></i>
-                    <span>تخصيص تركيبة كوڤير جديدة للعميل (BOM Builder)</span>
+                    <span id="bomModalTitle">تخصيص تركيبة كوڤير جديدة للعميل (BOM Builder)</span>
                 </h3>
-                <button onclick="document.getElementById('customProductModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600">
+                <button type="button" onclick="closeBomModal()" class="text-slate-400 hover:text-slate-600">
                     <i class="fa-solid fa-xmark text-lg"></i>
                 </button>
             </div>
 
-            <form action="{{ route('sales.customers.custom_product', $customer->id) }}" method="POST" class="space-y-4">
+            <form id="bomBuilderForm" action="{{ route('sales.customers.custom_product', $customer->id) }}" method="POST" class="space-y-4">
                 @csrf
+                <input type="hidden" name="_method" id="bomFormMethod" value="POST">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">اسم المنتج المخصص *</label>
-                        <input type="text" name="name" placeholder="مثال: كوڤير 4*1 أزرق - كشري أبو طارق" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:ring-1 focus:ring-brand-600 outline-none">
+                        <input type="text" id="bomProdName" name="name" placeholder="مثال: كوڤير 4*1 أزرق - كشري أبو طارق" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:ring-1 focus:ring-brand-600 outline-none">
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">كود المنتج الفريد *</label>
-                        <input type="text" name="code" value="PROD-CUST-{{ $customer->id }}-{{ time() % 1000 }}" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold focus:bg-white focus:ring-1 focus:ring-brand-600 outline-none">
+                        <input type="text" id="bomProdCode" name="code" value="PROD-CUST-{{ $customer->id }}-{{ time() % 1000 }}" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold focus:bg-white focus:ring-1 focus:ring-brand-600 outline-none">
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">التصنيف</label>
-                        <select name="category" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-1 focus:ring-brand-600 outline-none">
+                        <select id="bomProdCategory" name="category" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-1 focus:ring-brand-600 outline-none">
                             <option value="couvert">كوڤير معالق وأدوات مائدة</option>
                             <option value="wipes">مناديل معطرة ووايبس</option>
                             <option value="gloves">جوانتيات طعام واستخدام مطاعم</option>
@@ -136,7 +154,7 @@
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">سعر البيع التعاقدي للعميل (ج.م) *</label>
-                        <input type="number" step="0.01" name="selling_price" placeholder="مثال: 2.15" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-brand-700 focus:bg-white focus:ring-1 focus:ring-brand-600 outline-none">
+                        <input type="number" step="0.01" id="bomProdPrice" name="selling_price" placeholder="مثال: 2.15" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-brand-700 focus:bg-white focus:ring-1 focus:ring-brand-600 outline-none">
                     </div>
                 </div>
 
@@ -153,7 +171,7 @@
                         @foreach($rawMaterials as $idx => $rm)
                             <div class="bom-material-row flex items-center justify-between gap-3 p-2.5 rounded-xl bg-white border border-slate-200/80 hover:border-brand-300 transition text-xs" data-name="{{ mb_strtolower($rm->name . ' ' . $rm->code) }}">
                                 <label class="flex items-center gap-3 cursor-pointer font-bold text-slate-800 min-w-0 flex-1">
-                                    <input type="checkbox" name="materials[{{ $idx }}][id]" value="{{ $rm->id }}" class="rounded text-brand-600 shrink-0">
+                                    <input type="checkbox" name="materials[{{ $idx }}][id]" value="{{ $rm->id }}" data-rm-id="{{ $rm->id }}" data-unit-cost="{{ (float) $rm->unit_cost }}" onchange="toggleBomMaterialRow(this)" class="bom-mat-checkbox rounded text-brand-600 shrink-0">
                                     <img src="{{ $rm->image_url }}" alt="{{ $rm->name }}" class="w-11 h-11 rounded-xl object-cover border border-slate-200 bg-slate-50 shrink-0 shadow-xs">
                                     <div class="min-w-0">
                                         <span class="block truncate font-extrabold text-slate-900">{{ $rm->name }}</span>
@@ -164,33 +182,131 @@
                                     <span class="text-slate-500 text-[11px]">التكلفة: <b class="text-slate-800">{{ number_format($rm->unit_cost, 2) }} ج.م</b></span>
                                     <div class="flex items-center gap-1">
                                         <span class="text-[10px] text-slate-400">الكمية:</span>
-                                        <input type="number" name="materials[{{ $idx }}][qty]" value="1" min="0.1" step="0.1" class="w-14 px-2 py-1 border border-slate-200 rounded-lg text-center text-xs font-bold">
+                                        <input type="number" name="materials[{{ $idx }}][qty]" value="1" min="0.01" step="0.01" oninput="updateBomEstimatedCost()" disabled class="bom-mat-qty w-16 px-2 py-1 border border-slate-200 rounded-lg text-center text-xs font-bold disabled:bg-slate-100 disabled:text-slate-400">
                                     </div>
                                 </div>
                             </div>
                         @endforeach
                     </div>
+                    <div class="flex items-center justify-between pt-2 border-t border-slate-200 text-xs font-extrabold">
+                        <span class="text-slate-600">التكلفة المحسوبة للمكونات المختارة:</span>
+                        <span id="bomEstimatedCost" class="text-brand-700 font-mono">0.00 ج.م</span>
+                    </div>
                 </div>
 
-                <script>
-                    function filterBomMaterials(q) {
-                        const term = (q || '').trim().toLowerCase();
-                        document.querySelectorAll('#bomMaterialsList .bom-material-row').forEach(function (row) {
-                            const name = row.getAttribute('data-name') || '';
-                            row.style.display = (!term || name.includes(term)) ? '' : 'none';
-                        });
-                    }
-                </script>
-
                 <div class="flex justify-end gap-3 pt-2">
-                    <button type="button" onclick="document.getElementById('customProductModal').classList.add('hidden')" class="px-4 py-2 border border-slate-200 text-slate-600 font-bold text-xs rounded-xl">إلغاء</button>
-                    <button type="submit" class="px-5 py-2 bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs rounded-xl shadow">
+                    <button type="button" onclick="closeBomModal()" class="px-4 py-2 border border-slate-200 text-slate-600 font-bold text-xs rounded-xl">إلغاء</button>
+                    <button type="submit" id="bomSubmitBtn" class="px-5 py-2 bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs rounded-xl shadow">
                         حفظ واحتساب التكلفة التلقائية
                     </button>
                 </div>
             </form>
         </div>
     </div>
+
+    <script>
+        const bomStoreAction = @json(route('sales.customers.custom_product', $customer->id));
+        const bomUpdateBaseUrl = @json(url('/sales/customers/' . $customer->id . '/custom-product'));
+        const bomDefaultCode = @json('PROD-CUST-' . $customer->id . '-' . (time() % 1000));
+
+        function filterBomMaterials(q) {
+            const term = (q || '').trim().toLowerCase();
+            document.querySelectorAll('#bomMaterialsList .bom-material-row').forEach(function (row) {
+                const name = row.getAttribute('data-name') || '';
+                row.style.display = (!term || name.includes(term)) ? '' : 'none';
+            });
+        }
+
+        function toggleBomMaterialRow(checkbox) {
+            const row = checkbox.closest('.bom-material-row');
+            const qtyInput = row ? row.querySelector('.bom-mat-qty') : null;
+            if (qtyInput) {
+                qtyInput.disabled = !checkbox.checked;
+            }
+            updateBomEstimatedCost();
+        }
+
+        function updateBomEstimatedCost() {
+            let total = 0;
+            document.querySelectorAll('#bomMaterialsList .bom-mat-checkbox:checked').forEach(function (cb) {
+                const row = cb.closest('.bom-material-row');
+                const qtyInput = row ? row.querySelector('.bom-mat-qty') : null;
+                const unitCost = parseFloat(cb.getAttribute('data-unit-cost')) || 0;
+                const qty = qtyInput ? (parseFloat(qtyInput.value) || 0) : 0;
+                total += unitCost * qty;
+            });
+            const lbl = document.getElementById('bomEstimatedCost');
+            if (lbl) lbl.textContent = total.toFixed(2) + ' ج.م';
+        }
+
+        function resetBomCheckboxes() {
+            document.querySelectorAll('#bomMaterialsList .bom-mat-checkbox').forEach(function (cb) {
+                cb.checked = false;
+                const row = cb.closest('.bom-material-row');
+                const qtyInput = row ? row.querySelector('.bom-mat-qty') : null;
+                if (qtyInput) {
+                    qtyInput.value = '1';
+                    qtyInput.disabled = true;
+                }
+            });
+            const search = document.getElementById('bomMaterialSearch');
+            if (search) {
+                search.value = '';
+                filterBomMaterials('');
+            }
+            updateBomEstimatedCost();
+        }
+
+        function openCreateBomModal() {
+            resetBomCheckboxes();
+            document.getElementById('bomBuilderForm').action = bomStoreAction;
+            document.getElementById('bomFormMethod').value = 'POST';
+            document.getElementById('bomModalTitle').textContent = 'تخصيص تركيبة كوڤير جديدة للعميل (BOM Builder)';
+            document.getElementById('bomSubmitBtn').textContent = 'حفظ واحتساب التكلفة التلقائية';
+            document.getElementById('bomProdName').value = '';
+            document.getElementById('bomProdCode').value = bomDefaultCode;
+            document.getElementById('bomProdCategory').value = 'couvert';
+            document.getElementById('bomProdPrice').value = '';
+            document.getElementById('customProductModal').classList.remove('hidden');
+        }
+
+        function openEditBomModal(prod) {
+            resetBomCheckboxes();
+            document.getElementById('bomBuilderForm').action = bomUpdateBaseUrl + '/' + prod.id;
+            document.getElementById('bomFormMethod').value = 'PUT';
+            document.getElementById('bomModalTitle').textContent = 'تعديل تركيبة الكوڤير: ' + prod.name;
+            document.getElementById('bomSubmitBtn').textContent = 'حفظ التعديلات وإعادة احتساب التكلفة';
+            document.getElementById('bomProdName').value = prod.name || '';
+            document.getElementById('bomProdCode').value = prod.code || '';
+            document.getElementById('bomProdCategory').value = prod.category || 'couvert';
+            document.getElementById('bomProdPrice').value = prod.selling_price ?? '';
+
+            const bomMap = {};
+            (prod.boms || []).forEach(function (b) {
+                bomMap[String(b.raw_material_id)] = b.qty;
+            });
+
+            document.querySelectorAll('#bomMaterialsList .bom-mat-checkbox').forEach(function (cb) {
+                const rmId = String(cb.getAttribute('data-rm-id'));
+                if (Object.prototype.hasOwnProperty.call(bomMap, rmId)) {
+                    cb.checked = true;
+                    const row = cb.closest('.bom-material-row');
+                    const qtyInput = row ? row.querySelector('.bom-mat-qty') : null;
+                    if (qtyInput) {
+                        qtyInput.disabled = false;
+                        qtyInput.value = bomMap[rmId];
+                    }
+                }
+            });
+
+            updateBomEstimatedCost();
+            document.getElementById('customProductModal').classList.remove('hidden');
+        }
+
+        function closeBomModal() {
+            document.getElementById('customProductModal').classList.add('hidden');
+        }
+    </script>
 
     <!-- Orders History for this customer -->
     <div class="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm space-y-4">
