@@ -41,7 +41,7 @@
                     <select name="supplier_id" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:ring-1 focus:ring-purple-600 outline-none">
                         <option value="">-- حدد المورد --</option>
                         @foreach($suppliers as $s)
-                            <option value="{{ $s->id }}">{{ $s->name }} ({{ $s->category }})</option>
+                            <option value="{{ $s->id }}" {{ (int) ($selectedSupplierId ?? 0) === (int) $s->id ? 'selected' : '' }}>{{ $s->name }} ({{ $s->category }})</option>
                         @endforeach
                     </select>
                 </div>
@@ -75,28 +75,65 @@
             </div>
 
             <!-- Single Item Row Entry -->
+            @php
+                $reqItem = ($requisition && $requisition->items->first()) ? $requisition->items->first() : null;
+                $activeMaterial = $selectedMaterial ?? $reqItem?->rawMaterial;
+                $defaultQty = $reqItem
+                    ? (float) $reqItem->needed_quantity
+                    : ($activeMaterial ? max(1, (float) $activeMaterial->reorder_level - (float) $activeMaterial->current_stock) : 1000);
+                $defaultPrice = $reqItem
+                    ? (float) $reqItem->estimated_unit_price
+                    : ($activeMaterial ? (float) $activeMaterial->unit_cost : 0);
+                $defaultItemName = $activeMaterial?->name ?? '';
+            @endphp
             <div class="border border-slate-200 rounded-2xl p-5 bg-slate-50/70 space-y-4">
-                <span class="text-xs font-extrabold text-slate-800 block">الصنف المطلوب شراؤه:</span>
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold text-slate-800 block">الصنف المطلوب شراؤه:</span>
+                    @if($activeMaterial)
+                        <span class="text-[11px] font-bold text-purple-800 bg-purple-100 px-2.5 py-0.5 rounded-full">تم تحديد الصنف تلقائياً: {{ $activeMaterial->name }}</span>
+                    @endif
+                </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-12 gap-4">
                     <div class="sm:col-span-5">
-                        <label class="block text-[11px] font-bold text-slate-600 mb-1">اسم الصنف / الخامة *</label>
-                        <input type="text" name="items[0][item_name]" value="{{ $requisition && $requisition->items->first() ? $requisition->items->first()->rawMaterial->name : 'معلقة إنجليزي بلاستيك أبيض' }}" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold focus:ring-1 focus:ring-purple-600 outline-none">
-                        @if($requisition && $requisition->items->first())
-                            <input type="hidden" name="items[0][raw_material_id]" value="{{ $requisition->items->first()->raw_material_id }}">
-                        @endif
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">اختر الخامة / الصنف من المخزن *</label>
+                        <select name="items[0][raw_material_id]" id="poMaterialSelect" onchange="syncPoMaterial(this)" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold focus:ring-1 focus:ring-purple-600 outline-none">
+                            <option value="">-- اختر الصنف المطلوب شراؤه --</option>
+                            @foreach($rawMaterials as $rmOpt)
+                                <option value="{{ $rmOpt->id }}"
+                                    data-name="{{ $rmOpt->name }}"
+                                    data-cost="{{ (float) $rmOpt->unit_cost }}"
+                                    data-deficit="{{ max(1, (float) $rmOpt->reorder_level - (float) $rmOpt->current_stock) }}"
+                                    {{ (int) ($activeMaterial?->id ?? 0) === (int) $rmOpt->id ? 'selected' : '' }}>
+                                    {{ $rmOpt->name }} ({{ $rmOpt->code }}) — رصيد: {{ number_format($rmOpt->current_stock) }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <input type="hidden" name="items[0][item_name]" id="poItemNameInput" value="{{ $defaultItemName }}">
                     </div>
 
                     <div class="sm:col-span-3">
                         <label class="block text-[11px] font-bold text-slate-600 mb-1">الكمية المطلوبة *</label>
-                        <input type="number" step="0.01" name="items[0][quantity]" value="{{ $requisition && $requisition->items->first() ? $requisition->items->first()->needed_quantity : 50000 }}" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-black text-purple-900 focus:ring-1 focus:ring-purple-600 outline-none">
+                        <input type="number" step="0.01" id="poQtyInput" name="items[0][quantity]" value="{{ $defaultQty }}" required class="w-full px-3 py-2 bg-white border border-purple-300 rounded-xl text-xs font-black text-purple-900 focus:ring-2 focus:ring-purple-600 outline-none">
                     </div>
 
                     <div class="sm:col-span-4">
                         <label class="block text-[11px] font-bold text-slate-600 mb-1">سعر التكلفة للوحدة (ج.م) *</label>
-                        <input type="number" step="0.0001" name="items[0][unit_price]" value="{{ $requisition && $requisition->items->first() ? $requisition->items->first()->estimated_unit_price : 0.90 }}" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-purple-900 focus:ring-1 focus:ring-purple-600 outline-none">
+                        <input type="number" step="0.0001" id="poPriceInput" name="items[0][unit_price]" value="{{ $defaultPrice }}" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-purple-900 focus:ring-1 focus:ring-purple-600 outline-none">
                     </div>
                 </div>
+
+                <script>
+                    function syncPoMaterial(sel) {
+                        const opt = sel.options[sel.selectedIndex];
+                        if (!opt || !opt.value) return;
+                        document.getElementById('poItemNameInput').value = opt.getAttribute('data-name') || '';
+                        const cost = opt.getAttribute('data-cost');
+                        const deficit = opt.getAttribute('data-deficit');
+                        if (cost !== null && cost !== '') document.getElementById('poPriceInput').value = cost;
+                        if (deficit !== null && deficit !== '') document.getElementById('poQtyInput').value = deficit;
+                    }
+                </script>
 
                 <div class="text-[11px] text-slate-500 bg-white p-2.5 rounded-xl border border-slate-200">
                     <i class="fa-solid fa-circle-info text-indigo-600"></i>

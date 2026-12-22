@@ -178,11 +178,22 @@ class PurchasingController extends Controller
         $requisitionId = $request->get('requisition_id');
         $requisition = $requisitionId ? PurchaseRequisition::with('items.rawMaterial')->find($requisitionId) : null;
 
+        $selectedMaterialId = $request->integer('raw_material_id') ?: null;
+        $selectedMaterial = $selectedMaterialId ? RawMaterial::find($selectedMaterialId) : null;
+        $selectedSupplierId = $request->integer('supplier_id') ?: ($selectedMaterial?->supplier_id);
+
         $suppliers = Supplier::where('status', true)->get();
         $factories = Factory::all();
         $rawMaterials = RawMaterial::where('status', true)->get();
 
-        return view('purchasing.orders.create', compact('requisition', 'suppliers', 'factories', 'rawMaterials'));
+        return view('purchasing.orders.create', compact(
+            'requisition',
+            'suppliers',
+            'factories',
+            'rawMaterials',
+            'selectedMaterial',
+            'selectedSupplierId'
+        ));
     }
 
     public function storePurchaseOrder(Request $request): RedirectResponse
@@ -240,7 +251,7 @@ class PurchasingController extends Controller
                 'internal_markup_amount' => $markupAmount,
                 'total_amount' => $totalAmount,
                 'purchasing_manager_id' => Auth::id(),
-                'notes' => $validated['notes'],
+                'notes' => $validated['notes'] ?? null,
             ]);
 
             foreach ($validated['items'] as $item) {
@@ -351,17 +362,18 @@ class PurchasingController extends Controller
                 $item->received_quantity = $item->quantity;
                 $item->save();
 
-                if ($item->rawMaterial) {
-                    $item->rawMaterial->current_stock += (float) $item->quantity;
-                    $item->rawMaterial->save();
+                $rawMaterial = $item->rawMaterial ?? RawMaterial::where('name', $item->item_name)->first();
+                if ($rawMaterial) {
+                    $rawMaterial->current_stock = (float) $rawMaterial->current_stock + (float) $item->quantity;
+                    $rawMaterial->save();
                 }
 
                 StockMovementItem::create([
                     'stock_movement_id' => $voucher->id,
                     'item_type' => 'raw_material',
-                    'item_id' => $item->raw_material_id ?? 0,
+                    'item_id' => $rawMaterial?->id ?? ($item->raw_material_id ?? 0),
                     'item_name' => $item->item_name,
-                    'unit' => $item->rawMaterial->unit ?? 'قطعة',
+                    'unit' => $rawMaterial?->unit ?? 'قطعة',
                     'quantity' => $item->quantity,
                     'unit_cost' => $item->unit_price,
                     'total_cost' => $item->subtotal,
@@ -372,6 +384,12 @@ class PurchasingController extends Controller
                 'status' => 'received_in_warehouse',
                 'actual_delivery_date' => now(),
             ]);
+
+            if ($purchaseOrder->purchaseRequisition) {
+                $purchaseOrder->purchaseRequisition->update([
+                    'status' => 'received',
+                ]);
+            }
 
             // If internal factory, record the 14% markup in Financial Transactions!
             if ($purchaseOrder->is_internal_factory && $purchaseOrder->internal_markup_amount > 0) {

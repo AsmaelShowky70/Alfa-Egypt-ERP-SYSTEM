@@ -171,7 +171,7 @@
                                     {{ $rm->supplier ? $rm->supplier->name : 'غير محدد' }}
                                 </td>
                                 <td class="py-2.5 px-3 text-center">
-                                    <a href="{{ route('purchasing.orders.create', ['supplier_id' => $rm->supplier_id]) }}" class="inline-flex items-center gap-1 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-sm transition">
+                                    <a href="{{ route('purchasing.orders.create', ['raw_material_id' => $rm->id, 'supplier_id' => $rm->supplier_id]) }}" class="inline-flex items-center gap-1 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold shadow-sm transition">
                                         <i class="fa-solid fa-cart-plus"></i>
                                         <span>طلب شراء</span>
                                     </a>

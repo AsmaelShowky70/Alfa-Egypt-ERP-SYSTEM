@@ -10,6 +10,7 @@ use App\Models\Machine;
 use App\Models\MaterialRequisition;
 use App\Models\Product;
 use App\Models\ProductionOrder;
+use App\Models\PurchaseOrder;
 use App\Models\PurchaseRequisition;
 use App\Models\RawMaterial;
 use App\Models\SalesOrder;
@@ -502,5 +503,41 @@ class TaskAssignmentsAndSuppliersTest extends TestCase
         $mr = MaterialRequisition::latest('id')->first();
         $this->actingAs($warehouse)->post(route('warehouse.materialRequisitions.purchaseMissing', $mr->id))->assertRedirect();
         $this->assertEquals(1, PurchaseRequisition::where('sales_order_id', $order->id)->count());
+    }
+
+    public function test_purchasing_shortage_preselects_material_and_receive_clears_shortage(): void
+    {
+        $rm = RawMaterial::where('category', '!=', 'spare_part')->first();
+        $rm->update(['current_stock' => 10, 'reorder_level' => 100]);
+
+        $res = $this->actingAs($this->purchasing)->get(route('purchasing.orders.create', [
+            'raw_material_id' => $rm->id,
+            'supplier_id' => $rm->supplier_id,
+        ]));
+        $res->assertStatus(200);
+        $res->assertSee($rm->name);
+
+        $supplier = Supplier::first();
+        $this->actingAs($this->purchasing)->post(route('purchasing.orders.store'), [
+            'is_internal_factory' => 0,
+            'supplier_id' => $supplier->id,
+            'order_date' => now()->toDateString(),
+            'expected_delivery_date' => now()->addDays(2)->toDateString(),
+            'destination_warehouse' => 'المخزن المركزي',
+            'items' => [
+                [
+                    'raw_material_id' => $rm->id,
+                    'item_name' => $rm->name,
+                    'quantity' => 200,
+                    'unit_price' => (float) $rm->unit_cost,
+                ],
+            ],
+        ])->assertRedirect();
+
+        $po = PurchaseOrder::latest('id')->first();
+        $this->actingAs($this->purchasing)->post(route('purchasing.orders.receive', $po->id))->assertRedirect();
+
+        $this->assertEquals(210, (float) $rm->fresh()->current_stock);
+        $this->assertFalse($rm->fresh()->isLowStock());
     }
 }
