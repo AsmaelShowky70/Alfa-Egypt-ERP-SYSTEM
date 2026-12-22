@@ -30,6 +30,7 @@
                         <th class="py-3 px-4">العميل المرتبط</th>
                         <th class="py-3 px-4">الكمية المخططة</th>
                         <th class="py-3 px-4">المنجز الفعلي</th>
+                        <th class="py-3 px-4">المتبقي للتجهيز</th>
                         <th class="py-3 px-4">نسبة الإنجاز</th>
                         <th class="py-3 px-4">الحالة</th>
                         <th class="py-3 px-4 text-center">إجراءات</th>
@@ -38,6 +39,7 @@
                 <tbody class="divide-y divide-slate-100">
                     @forelse($workOrders as $wo)
                         @php
+                            $woRemaining = max(0, (float) $wo->planned_quantity - (float) $wo->produced_quantity);
                             $pct = $wo->planned_quantity > 0 ? min(100, round(($wo->produced_quantity / $wo->planned_quantity) * 100)) : 0;
                         @endphp
                         <tr class="hover:bg-slate-50 transition">
@@ -47,6 +49,7 @@
                             <td class="py-3 px-4 font-semibold text-slate-600">{{ $wo->salesOrder->customer->name ?? 'إنتاج عام' }}</td>
                             <td class="py-3 px-4 font-bold">{{ number_format($wo->planned_quantity) }} ق</td>
                             <td class="py-3 px-4 font-black text-emerald-700">{{ number_format($wo->produced_quantity) }} ق</td>
+                            <td class="py-3 px-4 font-bold text-amber-700">{{ number_format($woRemaining) }} ق</td>
                             <td class="py-3 px-4">
                                 <div class="flex items-center gap-2">
                                     <div class="w-16 bg-slate-100 rounded-full h-2 overflow-hidden">
@@ -73,7 +76,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="9" class="text-center py-8 text-slate-400">لا توجد أوامر تشغيل مسجلة.</td>
+                            <td colspan="10" class="text-center py-8 text-slate-400">لا توجد أوامر تشغيل مسجلة.</td>
                         </tr>
                     @endforelse
                 </tbody>

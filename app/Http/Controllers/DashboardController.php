@@ -196,10 +196,16 @@ class DashboardController extends Controller
 
         if ($user->isOperations()) {
             // Operations & Production Dashboard
-            $activeWorkOrders = ProductionOrder::with(['factory', 'product', 'machine'])
+            $activeWorkOrders = ProductionOrder::with(['factory', 'product', 'machine', 'salesOrder.customer'])
                 ->whereIn('status', ['ready', 'in_progress', 'waiting_materials'])
                 ->latest()
                 ->get();
+
+            $todayOutputByMachine = HourlyMachineReport::whereDate('report_date', $today)
+                ->selectRaw('machine_id, SUM(units_produced) as total_units, AVG(efficiency_rate) as avg_eff')
+                ->groupBy('machine_id')
+                ->get()
+                ->keyBy('machine_id');
 
             $todayProducedUnits = HourlyMachineReport::whereDate('report_date', $today)->sum('units_produced');
             $avgEfficiencyToday = HourlyMachineReport::whereDate('report_date', $today)->avg('efficiency_rate') ?? 95.0;
@@ -242,7 +248,8 @@ class DashboardController extends Controller
                 'glovePckMachine',
                 'wipesMachine',
                 'fadiGloveTodayUnits',
-                'gergesWipesTodayUnits'
+                'gergesWipesTodayUnits',
+                'todayOutputByMachine'
             ));
 
             return view('dashboard.operations', $data);

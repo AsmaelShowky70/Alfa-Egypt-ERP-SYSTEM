@@ -16,16 +16,40 @@
                 تخطيط أوامر التشغيل، فحص الخامات وطلب صرف المستلزمات من المخزن المركزي، تحديد مدة العمل للمبيعات، ومتابعة كفاءة الماكينات وسرعة السير لحظياً.
             </p>
         </div>
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center justify-center gap-2.5">
             <a href="{{ route('operations.hourlyReports') }}" class="px-4 py-2.5 bg-blue-500 hover:bg-blue-400 text-blue-950 font-extrabold text-xs rounded-xl shadow-lg transition flex items-center gap-2">
                 <i class="fa-solid fa-clock"></i>
-                <span>تسجيل تقرير ساعة للماكينة</span>
+                <span>تسجيل ساعة للماكينة</span>
             </a>
             <a href="{{ route('operations.workOrders') }}" class="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 font-bold text-xs rounded-xl transition flex items-center gap-2">
                 <i class="fa-solid fa-gears"></i>
-                <span>أوامر الشغل الجارية</span>
+                <span>أوامر الشغل ({{ $activeWorkOrders->count() }})</span>
+            </a>
+            <a href="{{ route('operations.requisitions') }}" class="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 font-bold text-xs rounded-xl transition flex items-center gap-2">
+                <i class="fa-solid fa-boxes-packing"></i>
+                <span>صرف الخامات</span>
             </a>
         </div>
+    </div>
+
+    <!-- Quick Section Navigation Bar -->
+    <div class="flex flex-wrap items-center gap-2 bg-white p-2.5 rounded-2xl border border-slate-200/80 shadow-xs text-xs font-bold">
+        <a href="#ops-pending-orders" class="px-3.5 py-2 rounded-xl bg-indigo-50 text-indigo-800 hover:bg-indigo-100 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-bell"></i>
+            <span>طلبات المبيعات ({{ $pendingOrdersForScheduling->count() }})</span>
+        </a>
+        <a href="#ops-lines-monitor" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-industry"></i>
+            <span>خطوط الإنتاج والماكينات ({{ $machines->count() }})</span>
+        </a>
+        <a href="#ops-active-orders" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-list-check"></i>
+            <span>أوامر الشغل الجارية ({{ $activeWorkOrders->count() }})</span>
+        </a>
+        <a href="#ops-delegated-lines" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-users-gear"></i>
+            <span>الخطوط المفوضة</span>
+        </a>
     </div>
 
     <!-- Operations KPIs -->
@@ -71,8 +95,55 @@
         </div>
     </div>
 
+    <!-- Live Production Lines & Machines Grid -->
+    <div id="ops-lines-monitor" class="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+            <div>
+                <h2 class="text-base font-black text-slate-900 flex items-center gap-2">
+                    <i class="fa-solid fa-industry text-blue-600"></i>
+                    <span>متابعة كافة خطوط الإنتاج والماكينات اليوم</span>
+                </h2>
+                <p class="text-xs text-slate-500">مراقبة سريعة لإنتاج اليوم وكفاءة كل ماكينة مع اختصار مباشر لتسجيل ساعة جديدة</p>
+            </div>
+            <a href="{{ route('operations.hourlyReports') }}" class="text-xs font-extrabold text-blue-600 hover:underline">سجل الساعات الكامل ←</a>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            @foreach($machines as $m)
+                @php
+                    $mStat = $todayOutputByMachine->get($m->id);
+                    $mTodayUnits = (float) ($mStat->total_units ?? 0);
+                    $mTodayEff = $mStat ? round((float) $mStat->avg_eff, 1) : null;
+                @endphp
+                <div class="p-4 rounded-2xl border border-slate-200/90 bg-slate-50/50 hover:bg-white hover:border-blue-300 transition space-y-3">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <span class="text-[10px] font-mono font-bold text-slate-400">{{ $m->code }} • {{ $m->factory?->name ?? 'المصنع' }}</span>
+                            <h3 class="font-extrabold text-xs text-slate-900 truncate mt-0.5">{{ $m->name }}</h3>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 {{ $m->status === 'running' ? 'bg-emerald-100 text-emerald-800' : ($m->status === 'maintenance' ? 'bg-amber-100 text-amber-800' : 'bg-slate-200 text-slate-700') }}">
+                            {{ $m->status === 'running' ? 'تعمل' : ($m->status === 'maintenance' ? 'صيانة' : 'متاحة') }}
+                        </span>
+                    </div>
+                    <div class="flex items-center justify-between text-xs pt-2 border-t border-slate-200/70">
+                        <div>
+                            <span class="text-[10px] text-slate-400 block">إنتاج اليوم</span>
+                            <b class="font-mono font-black text-slate-900">{{ number_format($mTodayUnits) }} ق</b>
+                            @if($mTodayEff !== null)
+                                <span class="text-[10px] font-bold text-emerald-700">({{ $mTodayEff }}%)</span>
+                            @endif
+                        </div>
+                        <a href="{{ route('operations.hourlyReports', ['machine_id' => $m->id]) }}" class="px-3 py-1.5 bg-blue-50 hover:bg-blue-600 text-blue-700 hover:text-white rounded-xl text-[11px] font-extrabold transition">
+                            + تسجيل / عرض
+                        </a>
+                    </div>
+                </div>
+            @endforeach
+        </div>
+    </div>
+
     <!-- خطوط الإنتاج المفوضة لتخفيف العبء التشغيلي -->
-    <div class="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200/80 rounded-3xl p-6 shadow-sm space-y-4">
+    <div id="ops-delegated-lines" class="bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200/80 rounded-3xl p-6 shadow-sm space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-blue-200/60 pb-3">
             <div class="flex items-center gap-2">
                 <span class="p-2 bg-blue-600 text-white rounded-xl text-sm shadow-sm">
@@ -134,7 +205,7 @@
     </div>
 
     <!-- Incoming Orders from Sales Awaiting Operations Scheduling & Material Check -->
-    <div class="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+    <div id="ops-pending-orders" class="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
         <div class="flex items-center justify-between border-b border-slate-100 pb-3">
             <div>
                 <h2 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
@@ -265,7 +336,7 @@
     </div>
 
     <!-- Active Production Work Orders -->
-    <div class="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
+    <div id="ops-active-orders" class="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm space-y-4">
         <div class="flex items-center justify-between border-b border-slate-100 pb-3">
             <h2 class="text-base font-extrabold text-slate-900 flex items-center gap-2">
                 <i class="fa-solid fa-industry text-blue-600"></i>
@@ -279,34 +350,57 @@
                 <thead>
                     <tr class="bg-slate-50 text-slate-500 font-bold border-b border-slate-200">
                         <th class="py-3 px-4">رقم أمر الشغل</th>
-                        <th class="py-3 px-4">المصنع / الخط</th>
+                        <th class="py-3 px-4">العميل / المصنع</th>
                         <th class="py-3 px-4">المنتج</th>
-                        <th class="py-3 px-4">الكمية المخططة</th>
-                        <th class="py-3 px-4">المنجز حتى الآن</th>
+                        <th class="py-3 px-4">المخطط / المنجز / المتبقي</th>
+                        <th class="py-3 px-4">نسبة التجهيز</th>
                         <th class="py-3 px-4">الحالة</th>
                         <th class="py-3 px-4 text-center">إجراءات</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                    @foreach($activeWorkOrders as $wo)
+                    @forelse($activeWorkOrders as $wo)
+                        @php
+                            $woRemaining = max(0, (float) $wo->planned_quantity - (float) $wo->produced_quantity);
+                            $woPct = $wo->planned_quantity > 0 ? min(100, round(($wo->produced_quantity / $wo->planned_quantity) * 100)) : 0;
+                        @endphp
                         <tr class="hover:bg-slate-50 transition">
                             <td class="py-3 px-4 font-mono font-bold">{{ $wo->order_number }}</td>
-                            <td class="py-3 px-4 font-bold text-slate-800">{{ $wo->factory->name }}</td>
-                            <td class="py-3 px-4">{{ $wo->product->name }}</td>
-                            <td class="py-3 px-4 font-bold">{{ number_format($wo->planned_quantity) }} ق</td>
-                            <td class="py-3 px-4 text-emerald-700 font-black">{{ number_format($wo->produced_quantity) }} ق</td>
+                            <td class="py-3 px-4">
+                                <div class="font-bold text-slate-900">{{ $wo->salesOrder?->customer?->name ?? 'إنتاج عام' }}</div>
+                                <div class="text-[10px] text-slate-400">{{ $wo->factory->name }}</div>
+                            </td>
+                            <td class="py-3 px-4 font-bold text-slate-800">{{ $wo->product->name }}</td>
+                            <td class="py-3 px-4 whitespace-nowrap">
+                                <span class="font-bold text-slate-700">{{ number_format($wo->planned_quantity) }}</span>
+                                <span class="text-slate-300">/</span>
+                                <span class="text-emerald-700 font-black">{{ number_format($wo->produced_quantity) }}</span>
+                                <div class="text-[10px] text-amber-700 font-bold">متبقي: {{ number_format($woRemaining) }} ق</div>
+                            </td>
+                            <td class="py-3 px-4">
+                                <div class="flex items-center gap-2">
+                                    <div class="w-16 bg-slate-100 rounded-full h-2 overflow-hidden">
+                                        <div class="bg-blue-600 h-2 rounded-full" style="width: {{ $woPct }}%"></div>
+                                    </div>
+                                    <span class="font-black text-[11px] text-blue-700">{{ $woPct }}%</span>
+                                </div>
+                            </td>
                             <td class="py-3 px-4">
                                 <span class="px-2.5 py-1 rounded-full text-[11px] font-bold {{ $wo->status_badge['color'] }}">
                                     {{ $wo->status_badge['label'] }}
                                 </span>
                             </td>
                             <td class="py-3 px-4 text-center">
-                                <a href="{{ route('operations.workOrders.show', $wo->id) }}" class="px-3 py-1 bg-blue-50 text-blue-800 hover:bg-blue-100 rounded-lg font-bold text-xs transition">
-                                    متابعة الخط
+                                <a href="{{ route('operations.workOrders.show', $wo->id) }}" class="px-3 py-1.5 bg-blue-50 text-blue-800 hover:bg-blue-100 rounded-lg font-bold text-xs transition">
+                                    متابعة وتوريد
                                 </a>
                             </td>
                         </tr>
-                    @endforeach
+                    @empty
+                        <tr>
+                            <td colspan="7" class="text-center py-6 text-slate-400 text-xs">لا توجد أوامر تشغيل جارية حالياً.</td>
+                        </tr>
+                    @endforelse
                 </tbody>
             </table>
         </div>
