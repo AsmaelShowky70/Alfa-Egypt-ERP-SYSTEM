@@ -38,6 +38,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/customers/{customer}', [SalesController::class, 'showCustomer'])->name('customers.show');
         Route::get('/customers/{customer}/edit', [SalesController::class, 'editCustomer'])->name('customers.edit');
         Route::put('/customers/{customer}', [SalesController::class, 'updateCustomer'])->name('customers.update');
+        Route::post('/customers/{customer}/logo', [SalesController::class, 'updateCustomerLogo'])->name('customers.logo');
         Route::delete('/customers/{customer}', [SalesController::class, 'destroyCustomer'])->name('customers.destroy');
         Route::post('/customers/{customer}/custom-product', [SalesController::class, 'storeCustomProduct'])->name('customers.custom_product');
 

@@ -107,9 +107,13 @@ class SalesController extends Controller
         ]);
 
         if ($request->hasFile('logo')) {
+            $dir = public_path('uploads/customers');
+            if (! is_dir($dir)) {
+                mkdir($dir, 0755, true);
+            }
             $file = $request->file('logo');
-            $filename = 'cust_'.time().'.'.$file->getClientOriginalExtension();
-            $file->move(public_path('uploads/customers'), $filename);
+            $filename = 'cust_'.time().'_'.$customer->id.'.'.$file->getClientOriginalExtension();
+            $file->move($dir, $filename);
             $customer->logo = 'uploads/customers/'.$filename;
         } elseif (! empty($validated['logo_url'])) {
             $customer->logo = $validated['logo_url'];
@@ -130,6 +134,35 @@ class SalesController extends Controller
         ]);
 
         return redirect()->route('sales.customers.show', $customer->id)->with('success', 'تم تعديل بيانات العميل بنجاح.');
+    }
+
+    public function updateCustomerLogo(Request $request, Customer $customer): RedirectResponse
+    {
+        $validated = $request->validate([
+            'logo' => 'nullable|image|mimes:jpeg,png,jpg,webp,svg|max:4096',
+            'logo_url' => 'nullable|url|max:500',
+        ]);
+
+        if ($request->hasFile('logo')) {
+            $dir = public_path('uploads/customers');
+            if (! is_dir($dir)) {
+                mkdir($dir, 0755, true);
+            }
+            $file = $request->file('logo');
+            $filename = 'cust_'.time().'_'.$customer->id.'.'.$file->getClientOriginalExtension();
+            $file->move($dir, $filename);
+            $customer->update(['logo' => 'uploads/customers/'.$filename]);
+
+            return back()->with('success', 'تم تحديث لوجو العميل «'.$customer->name.'» بنجاح.');
+        }
+
+        if (! empty($validated['logo_url'])) {
+            $customer->update(['logo' => $validated['logo_url']]);
+
+            return back()->with('success', 'تم تحديث رابط لوجو العميل «'.$customer->name.'» بنجاح.');
+        }
+
+        return back()->with('error', 'يرجى اختيار صورة لوجو أو إدخال رابط صالح.');
     }
 
     public function destroyCustomer(Customer $customer): RedirectResponse

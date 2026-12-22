@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Customer;
 use App\Models\DepartmentDailyReport;
 use App\Models\Machine;
 use App\Models\Product;
@@ -10,6 +11,7 @@ use App\Models\Supplier;
 use App\Models\TaskAssignment;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 class TaskAssignmentsAndSuppliersTest extends TestCase
@@ -302,5 +304,23 @@ class TaskAssignmentsAndSuppliersTest extends TestCase
         $this->assertEquals(10.00, (float) $prod->cost_price);
         $this->assertEquals(12.00, (float) $prod->selling_price);
         $this->assertEquals(11.40, (float) $prod->min_selling_price);
+    }
+
+    public function test_sales_can_upload_and_update_customer_logo(): void
+    {
+        $customer = Customer::first();
+        $this->assertNotNull($customer);
+
+        $file = UploadedFile::fake()->image('customer-logo.png', 120, 120);
+        $response = $this->actingAs($this->sales)->post(route('sales.customers.logo', $customer->id), [
+            'logo' => $file,
+        ]);
+
+        $response->assertRedirect();
+        $updatedLogo = (string) $customer->fresh()->logo;
+        $this->assertStringStartsWith('uploads/customers/', $updatedLogo);
+        $this->assertFileExists(public_path($updatedLogo));
+
+        @unlink(public_path($updatedLogo));
     }
 }

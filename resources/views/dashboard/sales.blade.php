@@ -6,24 +6,29 @@
 <div class="space-y-6">
 
     <!-- Header Card -->
-    <div class="bg-gradient-to-r from-emerald-800 to-brand-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl flex flex-col md:flex-row items-center justify-between gap-6">
+    <div class="bg-gradient-to-l from-slate-900 via-emerald-950 to-emerald-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl flex flex-col md:flex-row items-center justify-between gap-6 border border-emerald-500/20">
         <div class="space-y-2 text-center md:text-right">
-            <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-3 py-1 rounded-full text-xs font-bold inline-block">
-                قسم المبيعات وخدمة العملاء
+            <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-3 py-1 rounded-full text-xs font-bold inline-flex items-center gap-1.5">
+                <i class="fa-solid fa-bag-shopping"></i>
+                <span>قسم المبيعات وخدمة العملاء</span>
             </span>
             <h1 class="text-2xl sm:text-3xl font-extrabold">مرحباً يا أبانوب مجدي (مدير المبيعات)</h1>
-            <p class="text-emerald-100 text-sm max-w-xl">
+            <p class="text-emerald-100/90 text-sm max-w-xl">
                 إدارة طلبات عملاء مطاعم مصر الكبرى، تخصيص أطقم الكوڤير (BOM)، وتحويل الطلبات لإدارة التشغيل للحصول على مواعيد التسليم الدقيقة.
             </p>
         </div>
-        <div class="flex items-center gap-3">
-            <a href="{{ route('sales.orders.create') }}" class="px-5 py-2.5 bg-emerald-400 hover:bg-emerald-300 text-brand-950 font-extrabold text-sm rounded-xl shadow-lg transition flex items-center gap-2">
+        <div class="flex flex-wrap items-center justify-center gap-3">
+            <a href="{{ route('sales.orders.create') }}" class="px-5 py-2.5 bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-sm rounded-xl shadow-lg transition flex items-center gap-2">
                 <i class="fa-solid fa-plus-circle"></i>
                 <span>تسجيل طلبية جديدة لعميل</span>
             </a>
             <a href="{{ route('sales.customers.create') }}" class="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 font-bold text-xs rounded-xl transition flex items-center gap-2">
                 <i class="fa-solid fa-user-plus"></i>
                 <span>إضافة عميل جديد</span>
+            </a>
+            <a href="{{ route('sales.customers') }}" class="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 font-bold text-xs rounded-xl transition flex items-center gap-2">
+                <i class="fa-solid fa-images"></i>
+                <span>إدارة لوجوهات العملاء</span>
             </a>
         </div>
     </div>
