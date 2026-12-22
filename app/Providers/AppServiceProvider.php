@@ -27,7 +27,7 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        View::composer('layouts.app', function ($view) {
+        View::composer(['layouts.app', 'dashboard.executive'], function ($view) {
             if (! Auth::check()) {
                 return;
             }
