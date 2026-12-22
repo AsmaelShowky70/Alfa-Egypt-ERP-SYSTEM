@@ -51,20 +51,23 @@
             </div>
 
             <!-- Quick Auto-Fill Toolbar for Specific Customer (e.g. Abu Tarek) -->
-            <div id="quickCustomerToolbar" class="hidden p-4 rounded-2xl bg-amber-50/80 border border-amber-200/90 text-amber-950 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 transition">
-                <div class="flex items-center gap-2.5">
-                    <span class="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-700 flex items-center justify-center font-bold">
-                        <i class="fa-solid fa-bolt"></i>
-                    </span>
-                    <div>
-                        <div class="font-black text-xs text-amber-900" id="quickCustomerTitle">تشكيلة أصناف العميل المعتمدة</div>
-                        <div class="text-[11px] text-amber-800/80">يمكنك ملء الطلبية بنقرة واحدة بكافة أصناف العميل المخصصة لتوفير الوقت</div>
+            <div id="quickCustomerToolbar" class="hidden p-4 rounded-2xl bg-amber-50/80 border border-amber-200/90 text-amber-950 space-y-2.5 transition">
+                <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-700 flex items-center justify-center font-bold shrink-0">
+                            <i class="fa-solid fa-bolt"></i>
+                        </span>
+                        <div>
+                            <div class="font-black text-xs text-amber-900" id="quickCustomerTitle">تشكيلة أصناف العميل المعتمدة</div>
+                            <div class="text-[11px] text-amber-800/80">يمكنك ملء الطلبية بنقرة واحدة بكافة أصناف العميل المخصصة لتوفير الوقت</div>
+                        </div>
                     </div>
+                    <button type="button" id="btnQuickFillCustomer" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-black shadow-sm transition flex items-center gap-1.5 self-end sm:self-auto shrink-0">
+                        <i class="fa-solid fa-plus-circle"></i>
+                        <span>إضافة كافة أصناف العميل دفعة واحدة</span>
+                    </button>
                 </div>
-                <button type="button" id="btnQuickFillCustomer" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-black shadow-sm transition flex items-center gap-1.5 self-end sm:self-auto">
-                    <i class="fa-solid fa-plus-circle"></i>
-                    <span>إضافة كافة أصناف العميل دفعة واحدة</span>
-                </button>
+                <div id="quickFillHint" class="hidden px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 border transition"></div>
             </div>
 
             <!-- Section 2: Order Items Repeater (الأصناف والكميات والتسعير) -->
@@ -497,17 +500,31 @@
         }
 
         // On Customer Selection Change
+        const quickFillHint = document.getElementById('quickFillHint');
+
+        function showQuickFillHint(message, type = 'success') {
+            if (!quickFillHint) return;
+            quickFillHint.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-300', 'text-emerald-900', 'bg-sky-50', 'border-sky-300', 'text-sky-900');
+            if (type === 'info') {
+                quickFillHint.classList.add('bg-sky-50', 'border-sky-300', 'text-sky-900');
+                quickFillHint.innerHTML = `<i class="fa-solid fa-circle-info text-sky-600 shrink-0"></i><span>${message}</span>`;
+            } else {
+                quickFillHint.classList.add('bg-emerald-50', 'border-emerald-300', 'text-emerald-900');
+                quickFillHint.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600 shrink-0"></i><span>${message}</span>`;
+            }
+        }
+
         function handleCustomerChange() {
             const custId = customerSelect.value;
             const cust = customersData.find(c => c.id == custId);
+            if (quickFillHint) quickFillHint.classList.add('hidden');
 
             if (cust) {
-                // Check if customer has products or is Abu Tarek
                 const custProds = productsData.filter(p => p.customer_id == custId);
-                const hasCustomProducts = custProds.length > 0;
-
                 quickCustomerToolbar.classList.remove('hidden');
-                quickCustomerTitle.textContent = `تشكيلة أصناف العميل المعتمدة: ${cust.name}`;
+                quickCustomerTitle.textContent = custProds.length > 0
+                    ? `تشكيلة أصناف العميل المعتمدة: ${cust.name} (${custProds.length} صنف مخصص)`
+                    : `تشكيلة أصناف العميل: ${cust.name} (سيتم إضافة الأصناف القياسية)`;
 
                 // Update existing product dropdowns with grouped options
                 const allSelects = itemsContainer.querySelectorAll('.item-product-select');
@@ -520,7 +537,7 @@
             }
         }
 
-        // Fast Fill for Customer Products (e.g. Abu Tarek 3 products)
+        // Fast Fill for Customer Products
         btnQuickFillCustomer.addEventListener('click', function () {
             const custId = customerSelect.value;
             if (!custId) return;
@@ -528,35 +545,67 @@
             const cust = customersData.find(c => c.id == custId);
             const custName = cust ? cust.name : '';
 
-            // Get all products of this customer
+            // Get all custom products of this customer
             let prodsToLoad = productsData.filter(p => p.customer_id == custId);
 
-            // If customer has fewer than 3, add standard 1*1 spoon or similar
-            if (prodsToLoad.length === 1) {
-                const p1 = productsData.find(p => p.code === 'PROD-CVR-1IN1');
-                const p2 = productsData.find(p => p.code === 'PROD-CVR-2IN1');
-                if (p2 && !prodsToLoad.some(p => p.id === p2.id)) prodsToLoad.push(p2);
-                if (p1 && !prodsToLoad.some(p => p.id === p1.id)) prodsToLoad.push(p1);
+            // If customer has no custom products, fall back to standard products (up to 3)
+            if (prodsToLoad.length === 0) {
+                prodsToLoad = productsData.filter(p => !p.customer_id).slice(0, 3);
+                if (prodsToLoad.length === 0) {
+                    prodsToLoad = productsData.slice(0, 3);
+                }
             }
 
             if (prodsToLoad.length === 0) {
-                // If no specific products, load standard couvert set
-                const p4 = productsData.find(p => p.code === 'PROD-CVR-4IN1-ABU') || productsData[0];
-                const p2 = productsData.find(p => p.code === 'PROD-CVR-2IN1');
-                const p1 = productsData.find(p => p.code === 'PROD-CVR-1IN1');
-                prodsToLoad = [p4, p2, p1].filter(Boolean);
+                showQuickFillHint('لا توجد أصناف مسجلة في النظام لإضافتها حالياً.', 'info');
+                return;
             }
 
-            // Clear current items and populate
-            itemsContainer.innerHTML = '';
-            itemCounter = 0;
+            // Remove completely empty rows before checking existing products
+            const existingRows = Array.from(itemsContainer.querySelectorAll('.item-row'));
+            existingRows.forEach(row => {
+                const sel = row.querySelector('.item-product-select');
+                if (sel && !sel.value) {
+                    row.remove();
+                }
+            });
 
-            const defaultQuantities = [50000, 20000, 30000, 10000];
+            const existingProductIds = new Set(
+                Array.from(itemsContainer.querySelectorAll('.item-product-select'))
+                    .map(sel => String(sel.value))
+                    .filter(Boolean)
+            );
 
-            prodsToLoad.forEach((p, idx) => {
+            const missingProds = prodsToLoad.filter(p => !existingProductIds.has(String(p.id)));
+            const defaultQuantities = [50000, 30000, 20000, 10000];
+
+            if (missingProds.length === 0) {
+                // Highlight already-present rows and inform user clearly
+                itemsContainer.querySelectorAll('.item-row').forEach(row => {
+                    row.classList.add('ring-2', 'ring-emerald-400');
+                    setTimeout(() => row.classList.remove('ring-2', 'ring-emerald-400'), 1500);
+                });
+                const names = prodsToLoad.map(p => p.name).join('، ');
+                showQuickFillHint(`تمت إضافة كافة أصناف العميل (${custName}) بالفعل في الطلبية (${prodsToLoad.length} صنف): ${names}.`, 'info');
+                return;
+            }
+
+            missingProds.forEach((p, idx) => {
                 const qty = defaultQuantities[idx] || 25000;
                 addItem(p.id, qty, p.selling_price, `توريد لصالح ${custName}`);
+                const lastRow = itemsContainer.lastElementChild;
+                if (lastRow) {
+                    lastRow.classList.add('ring-2', 'ring-emerald-500', 'bg-emerald-50/40');
+                    setTimeout(() => lastRow.classList.remove('ring-2', 'ring-emerald-500', 'bg-emerald-50/40'), 1800);
+                }
             });
+
+            renumberItems();
+            updateOrderTotals();
+
+            const addedNames = missingProds.map(p => p.name).join('، ');
+            showQuickFillHint(`تمت إضافة ${missingProds.length} صنف لصالح (${custName}) بنجاح: ${addedNames}`, 'success');
+            itemsContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         });
 
         // Event listener on Add Item button
