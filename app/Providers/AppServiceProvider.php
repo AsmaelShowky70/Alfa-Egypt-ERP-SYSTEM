@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\DailyInventoryCheck;
+use App\Models\DepartmentDailyReport;
 use App\Models\FinancialTransaction;
 use App\Models\HourlyMachineReport;
 use App\Models\Machine;
@@ -27,8 +28,20 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         View::composer('layouts.app', function ($view) {
-            if (! Auth::check() || ! Auth::user()->isTopManagement()) {
+            if (! Auth::check()) {
+                return;
+            }
+
+            $user = Auth::user();
+            $today = Carbon::today()->toDateString();
+
+            if (! $user->isTopManagement()) {
+                $myTodayReport = DepartmentDailyReport::where('department_key', $user->role)
+                    ->whereDate('report_date', $today)
+                    ->first();
+
                 $view->with([
+                    'myTodayDeptReport' => $myTodayReport,
                     'execNotifications' => [],
                     'execPendingCount' => 0,
                     'execDeliveredCount' => 0,
@@ -37,7 +50,10 @@ class AppServiceProvider extends ServiceProvider
                 return;
             }
 
-            $today = Carbon::today()->toDateString();
+            $dailyReports = DepartmentDailyReport::with('user')
+                ->whereDate('report_date', $today)
+                ->get()
+                ->keyBy('department_key');
 
             $salesToday = SalesOrder::whereDate('created_at', $today)->count();
             $opsHourlyToday = HourlyMachineReport::whereDate('report_date', $today)->count();
@@ -64,70 +80,102 @@ class AppServiceProvider extends ServiceProvider
                     ->count()
                 : 0;
 
+            $buildStatus = function (string $key, string $dept, bool $hasActivityToday, string $activityMsg, string $missingMsg, string $route, string $icon) use ($dailyReports) {
+                $report = $dailyReports->get($key);
+                $delivered = $report !== null || $hasActivityToday;
+
+                if ($report) {
+                    $timeStr = $report->submitted_at ? $report->submitted_at->format('H:i') : '';
+                    $title = "تم تسليم تقرير اليوم ({$timeStr}): ".mb_strimwidth($report->summary, 0, 55, '...');
+                } elseif ($hasActivityToday) {
+                    $title = $activityMsg;
+                } else {
+                    $title = $missingMsg;
+                }
+
+                return [
+                    'dept' => $dept,
+                    'delivered' => $delivered,
+                    'has_explicit_report' => $report !== null,
+                    'title' => $title,
+                    'route' => $report ? route('departmentReports.index') : $route,
+                    'icon' => $icon,
+                ];
+            };
+
             $notifications = [
-                [
-                    'dept' => 'المبيعات',
-                    'delivered' => $salesToday > 0,
-                    'title' => $salesToday > 0 ? "تم تسجيل {$salesToday} طلبية مبيعات اليوم" : 'لم تُسجل طلبيات مبيعات اليوم حتى الآن',
-                    'route' => route('sales.orders'),
-                    'icon' => 'fa-bag-shopping',
-                ],
-                [
-                    'dept' => 'التشغيل والإنتاج',
-                    'delivered' => $opsHourlyToday > 0,
-                    'title' => $opsHourlyToday > 0 ? "تم رفع {$opsHourlyToday} تقرير ساعة تشغيل اليوم" : 'لم تُرفع تقارير ساعات التشغيل اليوم',
-                    'route' => route('operations.hourlyReports'),
-                    'icon' => 'fa-industry',
-                ],
-                [
-                    'dept' => 'المخازن المركزية',
-                    'delivered' => ($whChecksToday + $whInspectionsToday + $whVouchersToday) > 0,
-                    'title' => ($whChecksToday + $whInspectionsToday + $whVouchersToday) > 0
-                        ? "تم تسليم {$whChecksToday} جرد، {$whInspectionsToday} محضر فحص، {$whVouchersToday} سند"
-                        : 'لم يُسلم الجرد اليومي أو محاضر الفحص اليوم',
-                    'route' => route('warehouse.dailyChecks'),
-                    'icon' => 'fa-warehouse',
-                ],
-                [
-                    'dept' => 'المشتريات',
-                    'delivered' => $purchOrdersToday > 0 || $purchPendingReqs === 0,
-                    'title' => $purchPendingReqs > 0
-                        ? "يوجد {$purchPendingReqs} طلب نواقص بانتظار الرد من المشتريات"
-                        : ($purchOrdersToday > 0 ? "تم إصدار {$purchOrdersToday} أمر شراء اليوم" : 'لا توجد طلبات نواقص معلقة'),
-                    'route' => route('purchasing.requisitions'),
-                    'icon' => 'fa-cart-flatbed',
-                ],
-                [
-                    'dept' => 'المالية والحسابات',
-                    'delivered' => $finTxnsToday > 0,
-                    'title' => $finTxnsToday > 0 ? "تم ترحيل {$finTxnsToday} حركة مالية اليوم" : 'لم تُسجل حركات مالية جديدة اليوم',
-                    'route' => route('finance.index'),
-                    'icon' => 'fa-scale-balanced',
-                ],
-                [
-                    'dept' => 'إنتاجية الجوانتي (فادي أشرف)',
-                    'delivered' => ($gloveHourlyToday + $gloveFollowUpToday) > 0,
-                    'title' => ($gloveHourlyToday + $gloveFollowUpToday) > 0
-                        ? "تم تسليم متابعة إنتاجية الجوانتي اليوم ({$gloveHourlyToday} ساعة / {$gloveFollowUpToday} تقرير)"
-                        : 'لم يُسلم تقرير إنتاجية مكنتي الجوانتي اليوم',
-                    'route' => route('tasks.index'),
-                    'icon' => 'fa-hand-holding-hand',
-                ],
-                [
-                    'dept' => 'إنتاجية الوايبس (جرجس غطاس)',
-                    'delivered' => ($wipesHourlyToday + $wipesFollowUpToday) > 0,
-                    'title' => ($wipesHourlyToday + $wipesFollowUpToday) > 0
-                        ? "تم تسليم تقرير ماكينة الوايبس اليوم ({$wipesHourlyToday} ساعة / {$wipesFollowUpToday} تقرير)"
-                        : 'لم يُسلم تقرير إنتاجية ماكينة الوايبس اليوم',
-                    'route' => route('tasks.index'),
-                    'icon' => 'fa-soap',
-                ],
+                $buildStatus(
+                    'sales',
+                    'المبيعات',
+                    $salesToday > 0,
+                    "تم تسجيل {$salesToday} طلبية مبيعات اليوم",
+                    'لم يُسلم تقرير اليوم ولم تُسجل طلبيات مبيعات',
+                    route('sales.orders'),
+                    'fa-bag-shopping'
+                ),
+                $buildStatus(
+                    'operations',
+                    'التشغيل والإنتاج',
+                    $opsHourlyToday > 0,
+                    "تم رفع {$opsHourlyToday} تقرير ساعة تشغيل اليوم",
+                    'لم يُسلم تقرير اليوم ولم تُرفع تقارير ساعات',
+                    route('operations.hourlyReports'),
+                    'fa-industry'
+                ),
+                $buildStatus(
+                    'warehouse',
+                    'المخازن المركزية',
+                    ($whChecksToday + $whInspectionsToday + $whVouchersToday) > 0,
+                    "تم تسليم {$whChecksToday} جرد، {$whInspectionsToday} محضر فحص، {$whVouchersToday} سند",
+                    'لم يُسلم تقرير اليوم أو الجرد اليومي اليوم',
+                    route('warehouse.dailyChecks'),
+                    'fa-warehouse'
+                ),
+                $buildStatus(
+                    'purchasing',
+                    'المشتريات',
+                    $purchOrdersToday > 0,
+                    "تم إصدار {$purchOrdersToday} أمر شراء اليوم",
+                    $purchPendingReqs > 0
+                        ? "لم يُسلم تقرير اليوم (ويوجد {$purchPendingReqs} طلب نواقص معلق)"
+                        : 'لم يُسلم تقرير اليوم ولم تصدر أوامر شراء اليوم',
+                    route('purchasing.orders'),
+                    'fa-cart-flatbed'
+                ),
+                $buildStatus(
+                    'finance',
+                    'المالية والحسابات',
+                    $finTxnsToday > 0,
+                    "تم ترحيل {$finTxnsToday} حركة مالية اليوم",
+                    'لم يُسلم تقرير اليوم ولم تُسجل حركات مالية',
+                    route('finance.index'),
+                    'fa-scale-balanced'
+                ),
+                $buildStatus(
+                    'maintenance',
+                    'إنتاجية الجوانتي (فادي أشرف)',
+                    ($gloveHourlyToday + $gloveFollowUpToday) > 0,
+                    "تم تسليم متابعة إنتاجية الجوانتي اليوم ({$gloveHourlyToday} ساعة / {$gloveFollowUpToday} تقرير)",
+                    'لم يُسلم تقرير إنتاجية مكنتي الجوانتي اليوم',
+                    route('tasks.index'),
+                    'fa-hand-holding-hand'
+                ),
+                $buildStatus(
+                    'wipes_supervisor',
+                    'إنتاجية الوايبس (جرجس غطاس)',
+                    ($wipesHourlyToday + $wipesFollowUpToday) > 0,
+                    "تم تسليم تقرير ماكينة الوايبس اليوم ({$wipesHourlyToday} ساعة / {$wipesFollowUpToday} تقرير)",
+                    'لم يُسلم تقرير إنتاجية ماكينة الوايبس اليوم',
+                    route('tasks.index'),
+                    'fa-soap'
+                ),
             ];
 
             $pendingCount = collect($notifications)->where('delivered', false)->count();
             $deliveredCount = collect($notifications)->where('delivered', true)->count();
 
             $view->with([
+                'myTodayDeptReport' => null,
                 'execNotifications' => $notifications,
                 'execPendingCount' => $pendingCount,
                 'execDeliveredCount' => $deliveredCount,

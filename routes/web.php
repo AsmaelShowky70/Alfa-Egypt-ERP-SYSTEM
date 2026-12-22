@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DepartmentReportController;
 use App\Http\Controllers\FactoryController;
 use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\MaintenanceController;
@@ -203,6 +204,11 @@ Route::middleware('auth')->group(function () {
         Route::put('/{user}', [UserController::class, 'update'])->name('update');
         Route::post('/{user}/reset-password', [UserController::class, 'resetPassword'])->name('resetPassword');
     });
+
+    // 8.5 Daily Department Reports to Top Management (تسليم تقرير اليوم للإدارة العليا)
+    Route::get('/department-reports', [DepartmentReportController::class, 'index'])->name('departmentReports.index');
+    Route::post('/department-reports', [DepartmentReportController::class, 'store'])->name('departmentReports.store');
+    Route::post('/department-reports/{report}/review', [DepartmentReportController::class, 'markReviewed'])->name('departmentReports.review');
 
     // 9. Printable Vouchers & Archiving
     Route::prefix('print')->name('print.')->group(function () {

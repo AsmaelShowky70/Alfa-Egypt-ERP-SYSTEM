@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\DepartmentDailyReport;
 use App\Models\Machine;
 use App\Models\Product;
 use App\Models\RawMaterial;
@@ -236,5 +237,44 @@ class TaskAssignmentsAndSuppliersTest extends TestCase
         $fadiDash->assertSee('متابعة تشغيل وإنتاجية ماكينات الجوانتي');
         $fadiDash->assertSee('MCH-GLV-CUT01');
         $fadiDash->assertSee('MCH-GLV-PCK01');
+    }
+
+    public function test_department_daily_report_submission_and_dynamic_top_management_notifications(): void
+    {
+        $owner = User::where('role', 'owner')->first();
+        $this->assertNotNull($owner);
+
+        // Initially with zeroed today reports, all 7 departments show pending (none falsely marked delivered)
+        $dashBefore = $this->actingAs($owner)->get(route('dashboard'));
+        $dashBefore->assertStatus(200);
+        $dashBefore->assertSee('تم التسليم: 0');
+        $dashBefore->assertSee('لم يُسلم تقرير اليوم ولم تصدر أوامر شراء اليوم');
+
+        // Purchasing user cannot view the executive reports inbox (403)
+        $this->actingAs($this->purchasing)->get(route('departmentReports.index'))->assertStatus(403);
+
+        // Purchasing submits today's daily report to Top Management
+        $this->actingAs($this->purchasing)->post(route('departmentReports.store'), [
+            'summary' => 'تمت مراجعة كافة الموردين وأرصدة النواقص اليوم بنجاح.',
+            'issues' => 'لا توجد معوقات.',
+        ])->assertRedirect();
+
+        $report = DepartmentDailyReport::where('department_key', 'purchasing')->first();
+        $this->assertNotNull($report);
+
+        // Now Top Management sees 1 delivered & the exact summary in notifications
+        $dashAfter = $this->actingAs($owner)->get(route('dashboard'));
+        $dashAfter->assertStatus(200);
+        $dashAfter->assertSee('تم التسليم: 1');
+        $dashAfter->assertSee('تمت مراجعة كافة الموردين');
+
+        // Top Management can view and mark reviewed
+        $this->actingAs($owner)->get(route('departmentReports.index'))
+            ->assertStatus(200)
+            ->assertSee('تمت مراجعة كافة الموردين');
+
+        $this->actingAs($owner)->post(route('departmentReports.review', $report->id))
+            ->assertRedirect();
+        $this->assertTrue($report->fresh()->is_reviewed);
     }
 }
