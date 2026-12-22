@@ -22,7 +22,28 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        if (config('database.default') === 'sqlite' && basename(base_path()) === 'public_html') {
+            $parentDir = dirname(base_path());
+            $persistentDir = $parentDir.DIRECTORY_SEPARATOR.'erp_data';
+            $persistentDb = $persistentDir.DIRECTORY_SEPARATOR.'database.sqlite';
+
+            if (@is_writable($parentDir) || @is_dir($persistentDir)) {
+                if (! is_dir($persistentDir)) {
+                    @mkdir($persistentDir, 0755, true);
+                }
+                if (is_dir($persistentDir) && is_writable($persistentDir)) {
+                    if (! file_exists($persistentDb)) {
+                        $source = file_exists(database_path('database.sqlite'))
+                            ? database_path('database.sqlite')
+                            : database_path('seed_template.sqlite');
+                        if (file_exists($source)) {
+                            @copy($source, $persistentDb);
+                        }
+                    }
+                    config(['database.connections.sqlite.database' => $persistentDb]);
+                }
+            }
+        }
     }
 
     public function boot(): void
